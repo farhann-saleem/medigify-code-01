@@ -1,12 +1,12 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AlertCircle, BookOpen, CalendarClock, Loader2, Trash2 } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import { createClient, getSessionUser } from '@/lib/supabase/client';
-import mcqData from '@/data/mcqs.json';
+import { fetchFlashcardQuestions } from '@/lib/questions';
 import type { MCQ } from '@/lib/types';
 
 interface FlashcardRow {
@@ -25,11 +25,7 @@ export default function FlashcardsPage() {
   const [error, setError] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
 
-  const questionMap = useMemo(() => {
-    const map = new Map<string, MCQ>();
-    (mcqData as MCQ[]).forEach((question) => map.set(question.id, question));
-    return map;
-  }, []);
+  const [questionMap, setQuestionMap] = useState<Map<string, MCQ>>(() => new Map());
 
   useEffect(() => {
     const fetchFlashcards = async () => {
@@ -56,18 +52,22 @@ export default function FlashcardsPage() {
           return;
         }
 
-        const { data, error } = await supabase
-          .from('flashcards')
-          .select('id, question_id, subject, topic, created_at, next_review_date')
-          .eq('user_id', user.id)
-          .order('next_review_date', { ascending: true })
-          .order('created_at', { ascending: false });
+        const [cardsRes, questions] = await Promise.all([
+          supabase
+            .from('flashcards')
+            .select('id, question_id, subject, topic, created_at, next_review_date')
+            .eq('user_id', user.id)
+            .order('next_review_date', { ascending: true })
+            .order('created_at', { ascending: false }),
+          fetchFlashcardQuestions(),
+        ]);
 
-        if (error) {
-          throw error;
+        if (cardsRes.error) {
+          throw cardsRes.error;
         }
 
-        setFlashcards(data ?? []);
+        setQuestionMap(questions);
+        setFlashcards(cardsRes.data ?? []);
       } catch (err) {
         console.error('Failed to load flashcards:', err);
         setError('Could not load your flashcards right now.');

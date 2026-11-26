@@ -5,11 +5,8 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { CheckCircle2, XCircle, ChevronRight, RotateCcw, Home, Bookmark, LayoutDashboard, Loader2, X } from 'lucide-react';
 import Button from '@/components/ui/Button';
-import mcqData from '@/data/mcqs.json';
 import { MCQ, Answer } from '@/lib/types';
 import {
-  shuffleArray,
-  filterMCQs,
   calculateAccuracy,
   formatTime,
   getSubjectBreakdown,
@@ -20,9 +17,9 @@ import {
 } from '@/lib/utils';
 import { usePracticeSession } from '@/hooks/usePracticeSession';
 import { useUserPlan } from '@/hooks/useUserPlan';
-import { PLAN_LIMITS, hasModuleAccess } from '@/lib/plans';
 import { createClient, getSessionUser } from '@/lib/supabase/client';
 import PaywallBanner from '@/components/ui/PaywallBanner';
+import { pickPracticeQuestions } from '@/lib/questions';
 import { loadPracticeSession, clearPracticeSession, type SavedPracticeSession } from '@/lib/practiceStorage';
 
 function PracticeSessionStage({
@@ -496,66 +493,55 @@ function PracticeSessionStage({
   );
 }
 
-function buildQuestions(
-  pool: MCQ[],
-  opts: { subjects?: string[]; difficulties?: string[]; modules?: string[]; count: number; purchasedModules: string[] },
-): MCQ[] {
-  const filtered = filterMCQs(pool, {
-    subjects: opts.subjects,
-    difficulties: opts.difficulties,
-    modules: opts.modules,
-  });
-
-  // Owned (non-expired) modules: unlimited. Everything else: free limit per subject.
-  const result: MCQ[] = [];
-  const subjectCounts = new Map<string, number>();
-
-  for (const q of shuffleArray(filtered)) {
-    const owned = q.module ? hasModuleAccess(opts.purchasedModules, q.module) : false;
-    if (owned) {
-      result.push(q);
-    } else {
-      const count = subjectCounts.get(q.subject) ?? 0;
-      if (count < PLAN_LIMITS.free.mcqsPerSubject) {
-        result.push(q);
-        subjectCounts.set(q.subject, count + 1);
-      }
-    }
-    if (result.length >= opts.count) break;
-  }
-  return result;
-}
-
 function PracticeSessionContent() {
   const searchParams = useSearchParams();
-  const { isPro, purchasedModules, isLoading: planLoading } = useUserPlan();
+  const { isPro, isLoading: planLoading } = useUserPlan();
   const paramsKey = searchParams.toString();
 
-  // Built ONCE per visit (after plan loads), so a plan refresh mid-session
-  // doesn't reshuffle the questions under the user.
+  // Built ONCE per visit, so a plan refresh mid-session doesn't reshuffle.
   const [setup, setSetup] = useState<{ questions: MCQ[]; restored: SavedPracticeSession | null } | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
     if (planLoading || setup) return;
+    let alive = true;
 
-    void Promise.resolve().then(() => {
+    void (async () => {
       const restored = loadPracticeSession(paramsKey);
       if (restored) {
-        setSetup({ questions: restored.questions, restored });
+        if (alive) setSetup({ questions: restored.questions, restored });
         return;
       }
-
       const list = (param: string | null) => (!param || param === 'all' ? undefined : param.split(','));
-      const questions = buildQuestions(mcqData as MCQ[], {
-        subjects: list(searchParams.get('subjects')),
-        difficulties: list(searchParams.get('difficulty')),
-        modules: list(searchParams.get('module')),
-        count: parseInt(searchParams.get('count') || '10', 10),
-        purchasedModules,
-      });
-      setSetup({ questions, restored: null });
-    });
-  }, [planLoading, setup, paramsKey, searchParams, purchasedModules]);
+      try {
+        // Server picks questions: owned modules unlimited, others 5 per subject.
+        const questions = await pickPracticeQuestions({
+          subjects: list(searchParams.get('subjects')),
+          difficulties: list(searchParams.get('difficulty')),
+          modules: list(searchParams.get('module')),
+          count: parseInt(searchParams.get('count') || '10', 10),
+        });
+        if (alive) setSetup({ questions, restored: null });
+      } catch {
+        if (alive) setLoadError('Could not load questions. Check your connection and try again.');
+      }
+    })();
+
+    return () => {
+      alive = false;
+    };
+  }, [planLoading, setup, paramsKey, searchParams]);
+
+  if (loadError) {
+    return (
+      <div className="max-w-2xl mx-auto px-4 py-16 text-center">
+        <p className="text-text-primary font-medium mb-6">{loadError}</p>
+        <Link href="/practice">
+          <Button variant="filled">Back to Practice</Button>
+        </Link>
+      </div>
+    );
+  }
 
   if (!setup) {
     return (

@@ -11,8 +11,7 @@ import {
 import Button from '@/components/ui/Button';
 import { createClient, getSessionUser } from '@/lib/supabase/client';
 import { useUserPlan } from '@/hooks/useUserPlan';
-import mcqData from '@/data/mcqs.json';
-import type { MCQ } from '@/lib/types';
+import { catalogCount, catalogSubjects, fetchMyStats, streakFromDays, useCatalog } from '@/lib/questions';
 
 interface Profile {
   first_name: string | null;
@@ -20,12 +19,6 @@ interface Profile {
   examining_body_id: string | null;
   college_id: string | null;
   academic_year: number | null;
-}
-
-interface Attempt {
-  question_id: string;
-  is_correct: boolean;
-  created_at: string;
 }
 
 interface Stats {
@@ -60,30 +53,6 @@ const QUICK_ACTIONS = [
   { label: 'Custom Session', desc: 'Choose your subjects',  href: '/practice',                                     icon: RefreshCw },
 ];
 
-function calcStreak(attempts: Attempt[]): number {
-  if (attempts.length === 0) return 0;
-
-  const uniqueDays = [
-    ...new Set(attempts.map(a => new Date(a.created_at).toDateString())),
-  ].sort((a, b) => new Date(b).getTime() - new Date(a).getTime());
-
-  const today     = new Date().toDateString();
-  const yesterday = new Date(Date.now() - 86_400_000).toDateString();
-
-  if (uniqueDays[0] !== today && uniqueDays[0] !== yesterday) return 0;
-
-  let streak = 1;
-  for (let i = 1; i < uniqueDays.length; i++) {
-    const prev = new Date(uniqueDays[i - 1]).getTime();
-    const curr = new Date(uniqueDays[i]).getTime();
-    if (Math.round((prev - curr) / 86_400_000) === 1) {
-      streak++;
-    } else {
-      break;
-    }
-  }
-  return streak;
-}
 
 function getGreeting(): string {
   const hour = new Date().getHours();
@@ -102,34 +71,19 @@ export default function DashboardPage() {
   const [loading,      setLoading]      = useState(true);
   const [pageError,    setPageError]    = useState<string | null>(null);
 
-  // Build a lookup map of MCQ id → question using local JSON
-  const mcqMap = useMemo(() => {
-    const map = new Map<string, MCQ>();
-    (mcqData as MCQ[]).forEach(q => map.set(q.id, q));
-    return map;
-  }, []);
   const academicYear = profile?.academic_year ?? null;
+  const { rows: catalogRows } = useCatalog();
+  const catalog = useMemo(() => catalogRows ?? [], [catalogRows]);
 
-  const availableBank = useMemo(() => {
-    const allMcqs = mcqData as MCQ[];
-    if (!academicYear) {
-      return allMcqs;
-    }
+  // Count questions for the user's academic year; fall back to the whole bank.
+  const yearHasQuestions = academicYear != null && catalogCount(catalog, { academicYear }) > 0;
+  const scope = yearHasQuestions ? { academicYear } : {};
 
-    const filtered = allMcqs.filter(
-      (question) => question.academic_year === academicYear
-    );
-
-    return filtered.length > 0 ? filtered : allMcqs;
-  }, [academicYear]);
-
-  const availableCountsBySubject = useMemo(() => {
-    const counts = new Map<string, number>();
-    availableBank.forEach((question) => {
-      counts.set(question.subject, (counts.get(question.subject) ?? 0) + 1);
-    });
-    return counts;
-  }, [availableBank]);
+  const availableCountsBySubject = useMemo(
+    () => new Map(catalogSubjects(catalog, scope).map((s) => [s.name, s.count])),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [catalog, yearHasQuestions, academicYear],
+  );
 
   const allSubjects = useMemo(() => {
     return Array.from(availableCountsBySubject.keys())
@@ -159,60 +113,50 @@ export default function DashboardPage() {
       const user = await getSessionUser(supabase);
       if (!user) { router.push('/login'); return; }
 
-      // Fetch profile + attempts in parallel
-      const [profileRes, attemptsRes] = await Promise.all([
+      // Profile + stats in parallel. Stats are computed in the database
+      // (no row limit, no need to download every attempt).
+      const [profileRes, statsRes] = await Promise.allSettled([
         supabase
           .from('profiles')
           .select('first_name, username, examining_body_id, college_id, academic_year')
           .eq('id', user.id)
           .single(),
-        supabase
-          .from('question_attempts')
-          .select('question_id, is_correct, created_at')
-          .eq('user_id', user.id),
+        fetchMyStats(),
       ]);
 
-      if (profileRes.error || attemptsRes.error) {
+      const profileData = profileRes.status === 'fulfilled' ? profileRes.value.data : null;
+      if (profileRes.status === 'rejected' || statsRes.status === 'rejected' || !profileData) {
         setPageError('Some dashboard data could not be loaded. Try refreshing the page.');
       }
+      if (profileData) setProfile(profileData);
 
-      if (profileRes.data) setProfile(profileRes.data);
-
-      const attempts: Attempt[] = attemptsRes.data ?? [];
-
-      // ── Compute stats ──
-      const total   = attempts.length;
-      const correct = attempts.filter(a => a.is_correct).length;
-      const accuracy = total > 0 ? Math.round((correct / total) * 100) : 0;
-      const streak  = calcStreak(attempts);
-      const uniqueAttempted = new Set(attempts.map((attempt) => attempt.question_id)).size;
-      setStats({ total, correct, accuracy, streak, uniqueAttempted });
-
-      // ── Per-subject breakdown using local MCQ map ──
-      const bySubject: Record<string, SubjectStat> = {};
-      const attemptedBySubject = new Map<string, Set<string>>();
-      attempts.forEach(a => {
-        const question = mcqMap.get(a.question_id);
-        if (!question) return;
-        const subject = question.subject;
-        if (!bySubject[subject]) bySubject[subject] = { total: 0, correct: 0, uniqueAttempted: 0 };
-        if (!attemptedBySubject.has(subject)) {
-          attemptedBySubject.set(subject, new Set());
-        }
-        attemptedBySubject.get(subject)?.add(a.question_id);
-        bySubject[subject].total++;
-        if (a.is_correct) bySubject[subject].correct++;
-      });
-      Object.entries(bySubject).forEach(([subject, stat]) => {
-        stat.uniqueAttempted = attemptedBySubject.get(subject)?.size ?? 0;
-      });
-      setSubjectStats(bySubject);
+      if (statsRes.status === 'fulfilled') {
+        const st = statsRes.value;
+        const total = Number(st.total) || 0;
+        const correct = Number(st.correct) || 0;
+        setStats({
+          total,
+          correct,
+          accuracy: total > 0 ? Math.round((correct / total) * 100) : 0,
+          streak: streakFromDays(st.active_days ?? []),
+          uniqueAttempted: Number(st.unique_attempted) || 0,
+        });
+        const bySubject: Record<string, SubjectStat> = {};
+        (st.by_subject ?? []).forEach((row) => {
+          bySubject[row.subject] = {
+            total: Number(row.total) || 0,
+            correct: Number(row.correct) || 0,
+            uniqueAttempted: Number(row.unique_attempted) || 0,
+          };
+        });
+        setSubjectStats(bySubject);
+      }
 
       setLoading(false);
     };
 
     fetchAll();
-  }, [router, mcqMap]);
+  }, [router]);
 
   if (loading) {
     return (
@@ -226,12 +170,10 @@ export default function DashboardPage() {
   }
 
   const displayName  = profile?.first_name || profile?.username || 'Doctor';
-  const totalMcqs    = availableBank.length;
+  const totalMcqs    = catalogCount(catalog, scope);
   const progressPct  =
     totalMcqs > 0 ? Math.min((stats.uniqueAttempted / totalMcqs) * 100, 100) : 0;
-  const showingScopedBank =
-    !profile?.academic_year ||
-    availableBank.some((question) => question.academic_year === profile.academic_year);
+  const showingScopedBank = !profile?.academic_year || yearHasQuestions;
   const profileDetails = [
     profile?.college_id,
     profile?.academic_year ? `Year ${profile.academic_year}` : null,

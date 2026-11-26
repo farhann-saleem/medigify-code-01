@@ -4,26 +4,25 @@ import { useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { BookOpen } from 'lucide-react';
 import Button from '@/components/ui/Button';
-import mcqData from '@/data/mcqs.json';
-import { MCQ } from '@/lib/types';
+import { getDifficultyLabel, getDifficultyColor } from '@/lib/utils';
 import {
-  getSubjects,
-  getModules,
-  getDifficulties,
-  filterMCQs,
-  getDifficultyLabel,
-  getDifficultyColor,
-} from '@/lib/utils';
+  useCatalog,
+  catalogCount,
+  catalogDifficulties,
+  catalogModules,
+  catalogSubjects,
+} from '@/lib/questions';
 
 const BLOCK_SIZES = [5, 10, 15, 20];
 
 export default function PracticePage() {
   const router = useRouter();
-  const mcqs = mcqData as MCQ[];
+  const { rows, error: catalogError } = useCatalog();
+  const catalog = useMemo(() => rows ?? [], [rows]);
 
-  const subjects = useMemo(() => getSubjects(mcqs), [mcqs]);
-  const modules = useMemo(() => getModules(mcqs), [mcqs]);
-  const difficulties = useMemo(() => getDifficulties(mcqs), [mcqs]);
+  const subjects = useMemo(() => catalogSubjects(catalog), [catalog]);
+  const modules = useMemo(() => catalogModules(catalog), [catalog]);
+  const difficulties = useMemo(() => catalogDifficulties(catalog), [catalog]);
 
   const [selectedSubjects, setSelectedSubjects] = useState<string[]>([]);
   const [selectedDifficulties, setSelectedDifficulties] = useState<string[]>([]);
@@ -38,13 +37,15 @@ export default function PracticePage() {
     );
   };
 
-  const availableCount = useMemo(() => {
-    return filterMCQs(mcqs, {
-      subjects: selectedSubjects.length > 0 ? selectedSubjects : undefined,
-      difficulties: selectedDifficulties.length > 0 ? selectedDifficulties : undefined,
-      modules: selectedModules.length > 0 ? selectedModules : undefined,
-    }).length;
-  }, [selectedSubjects, selectedDifficulties, selectedModules, mcqs]);
+  const availableCount = useMemo(
+    () =>
+      catalogCount(catalog, {
+        subjects: selectedSubjects,
+        difficulties: selectedDifficulties,
+        modules: selectedModules,
+      }),
+    [selectedSubjects, selectedDifficulties, selectedModules, catalog],
+  );
 
   const actualBlockSize = blockSize === 'all' ? availableCount : Math.min(blockSize, availableCount);
 
@@ -72,6 +73,12 @@ export default function PracticePage() {
           session with immediate feedback.
         </p>
       </div>
+
+      {catalogError && (
+        <p role="alert" className="mb-6 rounded-lg border border-error/30 bg-error/10 px-4 py-3 text-sm text-error">
+          {catalogError}
+        </p>
+      )}
 
       {/* Difficulty Selection */}
       <section aria-labelledby="difficulty-heading" className="mb-8">
