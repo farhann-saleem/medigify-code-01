@@ -8,3 +8,13 @@ export function createClient() {
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
   );
 }
+
+/**
+ * Current user from the local session cookie — no network round trip.
+ * Safe for client-side UI decisions: every database request is still
+ * verified server-side by Supabase (RLS) using the same token.
+ */
+export async function getSessionUser(supabase = createClient()) {
+  const { data: { session } } = await supabase.auth.getSession();
+  return session?.user ?? null;
+}

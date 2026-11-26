@@ -1,9 +1,9 @@
 'use client';
 
-import { useMemo, Suspense, useState, useEffect } from 'react';
+import { Suspense, useState, useEffect } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { CheckCircle2, XCircle, ChevronRight, RotateCcw, Home, Bookmark, LayoutDashboard, Loader2 } from 'lucide-react';
+import { CheckCircle2, XCircle, ChevronRight, RotateCcw, Home, Bookmark, LayoutDashboard, Loader2, X } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import mcqData from '@/data/mcqs.json';
 import { MCQ, Answer } from '@/lib/types';
@@ -21,10 +21,21 @@ import {
 import { usePracticeSession } from '@/hooks/usePracticeSession';
 import { useUserPlan } from '@/hooks/useUserPlan';
 import { PLAN_LIMITS, hasModuleAccess } from '@/lib/plans';
-import { createClient } from '@/lib/supabase/client';
+import { createClient, getSessionUser } from '@/lib/supabase/client';
 import PaywallBanner from '@/components/ui/PaywallBanner';
+import { loadPracticeSession, clearPracticeSession, type SavedPracticeSession } from '@/lib/practiceStorage';
 
-function PracticeSessionStage({ questions, isPro, purchasedModules }: { questions: MCQ[]; isPro: boolean; purchasedModules: string[] }) {
+function PracticeSessionStage({
+  questions,
+  isPro,
+  paramsKey,
+  restored,
+}: {
+  questions: MCQ[];
+  isPro: boolean;
+  paramsKey: string;
+  restored: SavedPracticeSession | null;
+}) {
   const router = useRouter();
   const [savedFlashcardIds, setSavedFlashcardIds] = useState<Set<string>>(
     () => new Set()
@@ -43,7 +54,9 @@ function PracticeSessionStage({ questions, isPro, purchasedModules }: { question
     totalCorrect,
     totalIncorrect,
     avgTimeMs,
-  } = usePracticeSession(questions);
+  } = usePracticeSession(questions, { paramsKey, restored });
+
+  const clearSavedSession = () => clearPracticeSession();
 
   useEffect(() => {
     setFlashcardError(null);
@@ -267,9 +280,7 @@ function PracticeSessionStage({ questions, isPro, purchasedModules }: { question
 
     try {
       const supabase = createClient();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
+      const user = await getSessionUser(supabase);
 
       if (!user) {
         router.push('/login');
@@ -297,13 +308,21 @@ function PracticeSessionStage({ questions, isPro, purchasedModules }: { question
   };
 
   return (
-    <div className="max-w-2xl mx-auto px-4 sm:px-6 py-6 md:py-10">
+    <div className="max-w-2xl mx-auto px-4 sm:px-6 pt-4 pb-28 md:py-10">
       {/* Progress Bar */}
       <div className="mb-6">
         <div className="flex justify-between items-center mb-2">
           <span className="text-sm text-text-secondary">
             Question {session.currentIndex + 1} of {session.questions.length}
           </span>
+          <Link
+            href="/practice"
+            onClick={clearSavedSession}
+            aria-label="End practice session"
+            className="-mr-2 flex h-10 w-10 items-center justify-center rounded-full text-text-secondary hover:bg-bg-surface-hover hover:text-text-primary"
+          >
+            <X className="h-5 w-5" />
+          </Link>
         </div>
         <div className="w-full bg-border rounded-full h-1.5">
           <div
@@ -458,78 +477,87 @@ function PracticeSessionStage({ questions, isPro, purchasedModules }: { question
         </div>
       )}
 
-      {/* Navigation */}
+      {/* Navigation — pinned to the bottom of the screen on phones */}
       {hasAnswered && (
-        <div className="flex justify-end">
-          <Button
-            variant="filled"
-            size="md"
-            onClick={nextQuestion}
-          >
-            {isLastQuestion ? 'Finish Practice' : 'Next Question'}
-            <ChevronRight className="w-4 h-4 ml-2" />
-          </Button>
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-bg-surface px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] md:static md:z-auto md:border-0 md:bg-transparent md:p-0">
+          <div className="mx-auto flex max-w-2xl justify-end">
+            <button
+              type="button"
+              onClick={nextQuestion}
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl gradient-accent px-6 font-semibold text-white active:opacity-90 md:w-auto"
+            >
+              {isLastQuestion ? 'Finish Practice' : 'Next Question'}
+              <ChevronRight className="h-5 w-5" />
+            </button>
+          </div>
         </div>
       )}
     </div>
   );
 }
 
+function buildQuestions(
+  pool: MCQ[],
+  opts: { subjects?: string[]; difficulties?: string[]; modules?: string[]; count: number; purchasedModules: string[] },
+): MCQ[] {
+  const filtered = filterMCQs(pool, {
+    subjects: opts.subjects,
+    difficulties: opts.difficulties,
+    modules: opts.modules,
+  });
+
+  // Owned (non-expired) modules: unlimited. Everything else: free limit per subject.
+  const result: MCQ[] = [];
+  const subjectCounts = new Map<string, number>();
+
+  for (const q of shuffleArray(filtered)) {
+    const owned = q.module ? hasModuleAccess(opts.purchasedModules, q.module) : false;
+    if (owned) {
+      result.push(q);
+    } else {
+      const count = subjectCounts.get(q.subject) ?? 0;
+      if (count < PLAN_LIMITS.free.mcqsPerSubject) {
+        result.push(q);
+        subjectCounts.set(q.subject, count + 1);
+      }
+    }
+    if (result.length >= opts.count) break;
+  }
+  return result;
+}
+
 function PracticeSessionContent() {
   const searchParams = useSearchParams();
   const { isPro, purchasedModules, isLoading: planLoading } = useUserPlan();
+  const paramsKey = searchParams.toString();
 
-  const subjectsParam = searchParams.get('subjects') || 'all';
-  const difficultyParam = searchParams.get('difficulty') || 'all';
-  const moduleParam = searchParams.get('module') || 'all';
-  const countParam = parseInt(searchParams.get('count') || '10', 10);
+  // Built ONCE per visit (after plan loads), so a plan refresh mid-session
+  // doesn't reshuffle the questions under the user.
+  const [setup, setSetup] = useState<{ questions: MCQ[]; restored: SavedPracticeSession | null } | null>(null);
 
-  const questions = useMemo(() => {
-    const allMcqs = mcqData as MCQ[];
+  useEffect(() => {
+    if (planLoading || setup) return;
 
-    const filtered = filterMCQs(allMcqs, {
-      subjects: subjectsParam === 'all' ? undefined : subjectsParam.split(','),
-      difficulties: difficultyParam === 'all' ? undefined : difficultyParam.split(','),
-      modules: moduleParam === 'all' ? undefined : moduleParam.split(','),
-    });
-
-    const shuffled = shuffleArray(filtered);
-
-    if (isPro) {
-      return shuffled.slice(0, countParam);
-    }
-
-    // Per-module limits: purchased modules get unlimited, others get 5 per subject
-    const result: MCQ[] = [];
-    const subjectCounts = new Map<string, number>();
-
-    for (const q of shuffled) {
-      const moduleOwned = q.module ? hasModuleAccess(purchasedModules, q.module) : false;
-
-      if (moduleOwned) {
-        // Unlimited for owned modules
-        result.push(q);
-      } else {
-        // Cap at 5 per subject for unowned modules
-        const count = subjectCounts.get(q.subject) ?? 0;
-        if (count < PLAN_LIMITS.free.mcqsPerSubject) {
-          result.push(q);
-          subjectCounts.set(q.subject, count + 1);
-        }
+    void Promise.resolve().then(() => {
+      const restored = loadPracticeSession(paramsKey);
+      if (restored) {
+        setSetup({ questions: restored.questions, restored });
+        return;
       }
 
-      if (result.length >= countParam) break;
-    }
+      const list = (param: string | null) => (!param || param === 'all' ? undefined : param.split(','));
+      const questions = buildQuestions(mcqData as MCQ[], {
+        subjects: list(searchParams.get('subjects')),
+        difficulties: list(searchParams.get('difficulty')),
+        modules: list(searchParams.get('module')),
+        count: parseInt(searchParams.get('count') || '10', 10),
+        purchasedModules,
+      });
+      setSetup({ questions, restored: null });
+    });
+  }, [planLoading, setup, paramsKey, searchParams, purchasedModules]);
 
-    return result;
-  }, [subjectsParam, difficultyParam, moduleParam, countParam, isPro, purchasedModules]);
-
-  const sessionKey = useMemo(
-    () => questions.map((question) => question.id).join('|'),
-    [questions]
-  );
-
-  if (planLoading) {
+  if (!setup) {
     return (
       <div className="max-w-2xl mx-auto px-4 py-16 text-center">
         <div className="w-8 h-8 border-2 border-accent border-t-transparent rounded-full animate-spin mx-auto" />
@@ -538,7 +566,14 @@ function PracticeSessionContent() {
     );
   }
 
-  return <PracticeSessionStage key={sessionKey} questions={questions} isPro={isPro} purchasedModules={purchasedModules} />;
+  return (
+    <PracticeSessionStage
+      questions={setup.questions}
+      isPro={isPro}
+      paramsKey={paramsKey}
+      restored={setup.restored}
+    />
+  );
 }
 
 export default function PracticeSessionPage() {

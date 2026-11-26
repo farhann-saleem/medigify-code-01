@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AlertCircle, BookOpen, CalendarClock, Loader2, Trash2 } from 'lucide-react';
 import Button from '@/components/ui/Button';
-import { createClient } from '@/lib/supabase/client';
+import { createClient, getSessionUser } from '@/lib/supabase/client';
 import mcqData from '@/data/mcqs.json';
 import type { MCQ } from '@/lib/types';
 
@@ -49,9 +49,7 @@ export default function FlashcardsPage() {
 
       try {
         const supabase = createClient();
-        const {
-          data: { user },
-        } = await supabase.auth.getUser();
+        const user = await getSessionUser(supabase);
 
         if (!user) {
           router.push('/login');

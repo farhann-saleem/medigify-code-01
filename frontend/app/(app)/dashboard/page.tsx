@@ -9,7 +9,7 @@ import {
   BarChart3, CheckCircle2, RefreshCw, Lock
 } from 'lucide-react';
 import Button from '@/components/ui/Button';
-import { createClient } from '@/lib/supabase/client';
+import { createClient, getSessionUser } from '@/lib/supabase/client';
 import { useUserPlan } from '@/hooks/useUserPlan';
 import mcqData from '@/data/mcqs.json';
 import type { MCQ } from '@/lib/types';
@@ -156,7 +156,7 @@ export default function DashboardPage() {
       }
 
       const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
+      const user = await getSessionUser(supabase);
       if (!user) { router.push('/login'); return; }
 
       // Fetch profile + attempts in parallel

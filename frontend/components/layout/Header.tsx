@@ -7,7 +7,7 @@ import { Menu, X, LogOut, User, BookOpen, Zap, Bookmark, CreditCard } from 'luci
 import ThemeToggle from '@/components/ui/ThemeToggle';
 import Button from '@/components/ui/Button';
 import { createClient } from '@/lib/supabase/client';
-import { useUserPlan } from '@/hooks/useUserPlan';
+import { useUser } from '@/hooks/useUser';
 
 function Logo({ isLoggedIn }: { isLoggedIn: boolean }) {
   return (
@@ -22,10 +22,10 @@ function Logo({ isLoggedIn }: { isLoggedIn: boolean }) {
 export default function Header() {
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [userInitial, setUserInitial] = useState('');
   const [scrolled, setScrolled] = useState(false);
-  const { isPro, isPremium } = useUserPlan();
+  const { user, firstName, isPro, isPremium, isLoading } = useUser();
+  const isLoggedIn = !isLoading && !!user;
+  const userInitial = (firstName || user?.email || '').charAt(0).toUpperCase();
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 10);
@@ -33,47 +33,10 @@ export default function Header() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  useEffect(() => {
-    const isMockMode = process.env.NEXT_PUBLIC_SUPABASE_URL === 'https://mock-project.supabase.co';
-
-    if (isMockMode) {
-      Promise.resolve().then(() => {
-        const mockId = localStorage.getItem('mock_user_id');
-        if (mockId) {
-          setIsLoggedIn(true);
-          setUserInitial(mockId.charAt(0).toUpperCase());
-        }
-      });
-      return;
-    }
-
-    const supabase = createClient();
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setIsLoggedIn(!!session);
-      if (session?.user?.email) {
-        setUserInitial(session.user.email.charAt(0).toUpperCase());
-      }
-    });
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setIsLoggedIn(!!session);
-      if (session?.user?.email) {
-        setUserInitial(session.user.email.charAt(0).toUpperCase());
-      }
-    });
-
-    return () => subscription.unsubscribe();
-  }, []);
-
   const handleLogout = async () => {
-    const isMockMode = process.env.NEXT_PUBLIC_SUPABASE_URL === 'https://mock-project.supabase.co';
-    if (isMockMode) {
-      localStorage.removeItem('mock_user_id');
-    } else {
-      const supabase = createClient();
-      await supabase.auth.signOut();
-    }
-    setIsLoggedIn(false);
+    const supabase = createClient();
+    await supabase.auth.signOut();
+    setMobileMenuOpen(false);
     router.push('/');
   };
 
@@ -86,8 +49,8 @@ export default function Header() {
   return (
     <header className={`sticky top-0 z-50 transition-all duration-300 ${
       scrolled
-        ? 'bg-bg-primary/90 backdrop-blur-md border-b border-border shadow-sm'
-        : 'bg-bg-primary/70 backdrop-blur-sm border-b border-transparent'
+        ? 'bg-bg-primary border-b border-border shadow-sm'
+        : 'bg-bg-primary border-b border-transparent'
     }`}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-14 md:h-16">
@@ -191,7 +154,7 @@ export default function Header() {
 
       {/* Mobile Menu */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-t border-border bg-bg-surface/95 backdrop-blur-md animate-menu-slide">
+        <div className="md:hidden border-t border-border bg-bg-surface animate-menu-slide">
           <nav className="px-4 py-3 space-y-1" aria-label="Mobile navigation">
             {isLoggedIn ? (
               <>
@@ -216,6 +179,10 @@ export default function Header() {
                     {isPro ? 'Get Premium' : 'Upgrade to Pro'}
                   </Link>
                 )}
+                <Link href="/profile" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-3 py-3 px-3 rounded-lg text-text-secondary hover:text-text-primary hover:bg-bg-surface-hover transition-all duration-200 font-medium">
+                  <User className="w-4 h-4" />
+                  Profile
+                </Link>
                 <div className="pt-2 mt-2 border-t border-border">
                   <button onClick={handleLogout} className="flex items-center gap-3 py-3 px-3 rounded-lg text-error font-medium w-full text-left">
                     <LogOut className="w-4 h-4" /> Logout

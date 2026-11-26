@@ -9,7 +9,8 @@ import {
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Button from '@/components/ui/Button';
-import { createClient } from '@/lib/supabase/client';
+import AppSettingsCard from '@/components/app/AppSettingsCard';
+import { createClient, getSessionUser } from '@/lib/supabase/client';
 import { useUserPlan } from '@/hooks/useUserPlan';
 import { getDaysRemaining } from '@/lib/pricing';
 import { mapAuthErrorMessage, normalizeText } from '@/lib/auth';
@@ -70,7 +71,7 @@ export default function ProfilePage() {
       }
 
       const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
+      const user = await getSessionUser(supabase);
       if (!user) { router.push('/login'); return; }
 
       setUserEmail(user.email ?? '');
@@ -143,7 +144,7 @@ export default function ProfilePage() {
 
     try {
       const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
+      const user = await getSessionUser(supabase);
       if (!user) throw new Error('Not logged in');
 
       const normalizedFirstName = normalizeText(draft.first_name);
@@ -467,6 +468,8 @@ export default function ProfilePage() {
             </div>
           )}
         </section>
+
+        <AppSettingsCard />
 
       </div>
     </div>

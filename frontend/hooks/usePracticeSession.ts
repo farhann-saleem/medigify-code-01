@@ -1,25 +1,41 @@
 'use client';
 
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import { MCQ, Answer, PracticeSessionState } from '@/lib/types';
-import { createClient } from '@/lib/supabase/client';
+import { createClient, getSessionUser } from '@/lib/supabase/client';
+import { savePracticeSession, type SavedPracticeSession } from '@/lib/practiceStorage';
 
-function createSessionState(questions: MCQ[]): PracticeSessionState {
+function createSessionState(questions: MCQ[], restored?: SavedPracticeSession | null): PracticeSessionState {
   const now = Date.now();
   return {
     questions,
-    currentIndex: 0,
-    answers: new Map(),
+    currentIndex: restored ? Math.min(restored.currentIndex, questions.length - 1) : 0,
+    answers: new Map(restored?.answers ?? []),
     sessionStartTime: now,
     currentQuestionStartTime: now,
     isComplete: false,
   };
 }
 
-export function usePracticeSession(questions: MCQ[]) {
+export function usePracticeSession(
+  questions: MCQ[],
+  options: { paramsKey: string; restored?: SavedPracticeSession | null },
+) {
   const [session, setSession] = useState<PracticeSessionState>(() =>
-    createSessionState(questions)
+    createSessionState(questions, options.restored)
   );
+
+  // Persist progress on the device after every change.
+  const { paramsKey } = options;
+  useEffect(() => {
+    savePracticeSession({
+      paramsKey,
+      questions: session.questions,
+      currentIndex: session.currentIndex,
+      answers: Array.from(session.answers.entries()),
+      isComplete: session.isComplete,
+    });
+  }, [paramsKey, session.questions, session.currentIndex, session.answers, session.isComplete]);
 
   const questionStartTimeRef = useRef(session.currentQuestionStartTime);
 
@@ -60,7 +76,7 @@ export function usePracticeSession(questions: MCQ[]) {
         } else {
           try {
             const supabase = createClient();
-            const { data: { user } } = await supabase.auth.getUser();
+            const user = await getSessionUser(supabase);
             if (user) {
               const { error } = await supabase.from('question_attempts').insert({
                 user_id: user.id,
@@ -72,8 +88,6 @@ export function usePracticeSession(questions: MCQ[]) {
               });
               if (error) {
                 console.error('[Medigify] Failed to save attempt:', error.message, '| Code:', error.code, '| Details:', error.details);
-              } else {
-                console.log(`[Medigify] Saved attempt: Q${currentQuestion.id} correct=${isCorrect}`);
               }
             } else {
               console.warn('[Medigify] No authenticated user — attempt not saved.');

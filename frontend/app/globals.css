@@ -355,3 +355,18 @@ body {
   pointer-events: none;
   border-radius: inherit;
 }
+
+/* --- Mobile / installed-app feel --- */
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  overscroll-behavior-y: none;
+}
+/* iOS zooms into inputs smaller than 16px — keep them at 16px on phones */
+@media (max-width: 767px) {
+  input, select, textarea {
+    font-size: 16px !important;
+  }
+}

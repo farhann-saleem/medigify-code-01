@@ -1,4 +1,17 @@
-import { ALL_MODULE_IDS } from './pricing';
+import { ALL_MODULE_IDS, type ModuleExpiry } from './pricing';
+
+/** True if a module has an expiry date and that date has passed. No date = never expires. */
+export function isModuleExpired(moduleId: string, expiry: ModuleExpiry | null | undefined, now = Date.now()): boolean {
+  const iso = expiry?.[moduleId];
+  if (!iso) return false;
+  const t = Date.parse(iso);
+  return Number.isFinite(t) && t <= now;
+}
+
+/** Purchased modules that are still valid (not expired). */
+export function activeModules(purchased: string[], expiry: ModuleExpiry | null | undefined, now = Date.now()): string[] {
+  return purchased.filter((m) => !isModuleExpired(m, expiry, now));
+}
 
 export const PLAN_LIMITS = {
   free: {

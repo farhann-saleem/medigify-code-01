@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Zap, Loader2 } from 'lucide-react';
-import { createClient } from '@/lib/supabase/client';
+import { createClient, getSessionUser } from '@/lib/supabase/client';
 
 interface SubscribeButtonProps {
   selectedModules: string[];
@@ -22,9 +22,7 @@ export default function SubscribeButton({ selectedModules, promoCode, total }: S
 
     try {
       const supabase = createClient();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
+      const user = await getSessionUser(supabase);
 
       if (!user) {
         router.push('/login?redirect=/pricing');

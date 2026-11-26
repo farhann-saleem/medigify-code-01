@@ -1,19 +1,15 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 
-// Routes that require authentication
+// Pages that need a logged-in user.
 const PROTECTED_ROUTES = ['/dashboard', '/profile', '/flashcards'];
 
+/**
+ * Runs ONLY on the paths in `config.matcher` below (protected pages + "/").
+ * Marketing pages, API routes, manifest, service worker and static files skip it.
+ */
 export default async function proxy(request: NextRequest) {
-  // If we're using placeholder keys, we are in "Mock Mode".
-  const isMockMode = process.env.NEXT_PUBLIC_SUPABASE_URL === 'https://mock-project.supabase.co';
-  
-  if (isMockMode) {
-    return NextResponse.next();
-  }
-
-  // Build a Supabase client that can read/write cookies in the middleware edge runtime
-  let supabaseResponse = NextResponse.next({ request });
+  let response = NextResponse.next({ request });
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -25,39 +21,42 @@ export default async function proxy(request: NextRequest) {
         },
         setAll(cookiesToSet) {
           cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-          supabaseResponse = NextResponse.next({ request });
-          cookiesToSet.forEach(({ name, value, options }) =>
-            supabaseResponse.cookies.set(name, value, options)
-          );
+          response = NextResponse.next({ request });
+          cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
         },
       },
-    }
+    },
   );
 
-  // Use getUser() — this is the only reliable way to check auth across all key formats
-  const { data: { user } } = await supabase.auth.getUser();
+  // getClaims verifies the JWT (locally when the project uses asymmetric keys)
+  // and refreshes the session cookie when needed.
+  const { data } = await supabase.auth.getClaims();
+  const isLoggedIn = !!data?.claims?.sub;
 
-  const pathname = request.nextUrl.pathname;
-  const isProtectedRoute = PROTECTED_ROUTES.some(route => pathname.startsWith(route));
+  const { pathname } = request.nextUrl;
 
-  if (isProtectedRoute && !user) {
-    const redirectUrl = new URL('/login', request.url);
-    redirectUrl.searchParams.set('redirectedFrom', pathname);
-    return NextResponse.redirect(redirectUrl);
+  // Logged-in users skip the marketing landing page.
+  if (pathname === '/' && isLoggedIn) {
+    return redirectWithCookies(new URL('/dashboard', request.url), response);
   }
 
-  return supabaseResponse;
+  const isProtected = PROTECTED_ROUTES.some((r) => pathname === r || pathname.startsWith(`${r}/`));
+  if (isProtected && !isLoggedIn) {
+    const url = new URL('/login', request.url);
+    url.searchParams.set('redirectedFrom', pathname);
+    return redirectWithCookies(url, response);
+  }
+
+  return response;
+}
+
+/** Redirect while keeping any refreshed auth cookies. */
+function redirectWithCookies(url: URL, from: NextResponse) {
+  const redirect = NextResponse.redirect(url);
+  from.cookies.getAll().forEach((c) => redirect.cookies.set(c));
+  return redirect;
 }
 
 export const config = {
-  matcher: [
-    /*
-     * Match all request paths except for the ones starting with:
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
-     * - favicon.ico (favicon file)
-     * Feel free to modify this pattern to include more paths.
-     */
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
-  ],
+  matcher: ['/', '/dashboard/:path*', '/profile/:path*', '/flashcards/:path*'],
 };

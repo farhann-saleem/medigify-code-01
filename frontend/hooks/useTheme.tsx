@@ -34,6 +34,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       root.classList.remove('light');
     }
     localStorage.setItem('medigify-theme', theme);
+    // Match the phone status bar / browser chrome to the app background.
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', theme === 'light' ? '#F7FAFC' : '#0B0F1A');
   }, [theme, mounted]);
 
   const toggleTheme = useCallback(() => {

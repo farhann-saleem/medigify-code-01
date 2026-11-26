@@ -6,7 +6,7 @@ import { CheckCircle, Loader2, ArrowRight } from 'lucide-react';
 import { useUserPlan } from '@/hooks/useUserPlan';
 
 export default function PaymentSuccessContent() {
-  const { purchasedModules, isLoading } = useUserPlan();
+  const { purchasedModules, isLoading, refresh } = useUserPlan();
   const [pollCount, setPollCount] = useState(0);
   const [unlocked, setUnlocked] = useState(false);
   const [verifyAttempted, setVerifyAttempted] = useState(false);
@@ -44,12 +44,12 @@ export default function PaymentSuccessContent() {
       }
 
       setPollCount((c) => c + 1);
-      // Trigger useUserPlan re-fetch
-      window.dispatchEvent(new Event('visibilitychange'));
+      // Re-load the user's modules from the database
+      await refresh();
     }, 3000);
 
     return () => clearTimeout(timer);
-  }, [pollCount, isLoading, unlocked, verifyAttempted]);
+  }, [pollCount, isLoading, unlocked, verifyAttempted, refresh]);
 
   const timedOut = pollCount >= 15 && !unlocked;
 

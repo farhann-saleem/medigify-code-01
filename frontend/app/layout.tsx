@@ -1,8 +1,7 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Space_Grotesk, Inter } from 'next/font/google';
 import { ThemeProvider } from '@/hooks/useTheme';
-import Header from '@/components/layout/Header';
-import Footer from '@/components/layout/Footer';
+import { UserProvider } from '@/hooks/useUser';
 import { Analytics } from '@vercel/analytics/next';
 import './globals.css';
 
@@ -63,6 +62,21 @@ export const metadata: Metadata = {
     images: ['/og-image.png'],
   },
   manifest: '/manifest.json',
+  appleWebApp: {
+    capable: true,
+    title: 'Medigify',
+    statusBarStyle: 'black-translucent',
+  },
+  icons: {
+    apple: '/icons/apple-touch-icon.png',
+  },
+};
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  themeColor: '#0B0F1A',
 };
 
 export default function RootLayout({
@@ -79,14 +93,7 @@ export default function RootLayout({
     >
       <body className="min-h-screen flex flex-col">
         <ThemeProvider>
-          <a href="#main-content" className="skip-to-content">
-            Skip to content
-          </a>
-          <Header />
-          <main id="main-content" className="flex-1">
-            {children}
-          </main>
-          <Footer />
+          <UserProvider>{children}</UserProvider>
         </ThemeProvider>
         <Analytics />
         <script
