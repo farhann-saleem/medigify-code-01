@@ -1,8 +1,10 @@
 import { BoardsStrip, ClosingCta, Hero, HowItWorks } from '@/components/landing/Landing';
+import IntroSplash from '@/components/landing/IntroSplash';
 
 export default function HomePage() {
   return (
     <>
+      <IntroSplash />
       <Hero />
       <BoardsStrip />
       <HowItWorks />

@@ -435,3 +435,16 @@ body {
 .modal-backdrop { animation: backdropIn 0.18s ease-out both; }
 .modal-panel { animation: panelIn 0.28s cubic-bezier(.2,.9,.25,1) both; }
 @media (prefers-reduced-motion: reduce) { .modal-backdrop, .modal-panel { animation: none; } }
+
+/* Landing intro: hidden unless <html data-intro> (set before first paint) */
+.intro-splash { display: none; }
+html[data-intro] .intro-splash { display: flex; }
+.intro-shine {
+  color: transparent;
+  background: linear-gradient(100deg, transparent 38%, rgba(255, 255, 255, 0.9) 50%, transparent 62%) 130% 0 / 250% 100% no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+/* Hero entrance waits until the intro has played */
+html[data-intro] .enter,
+html[data-intro] .kinetic-word > span { animation-play-state: paused; }
