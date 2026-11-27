@@ -1,0 +1,25 @@
+# Medigify
+
+> Medigify is an MCQ question bank for Pakistani medical students (MBBS/BDS). It has 10,000+ past paper MCQs with explanations, spaced-repetition flashcards and timed mock tests, built mainly around the UHS curriculum. It works on the web and installs on phones as an app (PWA).
+
+Students log in with Google and get 5 free MCQs in every subject. Paid modules unlock every question in that module for a year.
+
+## Main pages
+
+- [Home](https://medigify.com/): what Medigify is and how it works
+- [Pricing](https://medigify.com/pricing): module prices and what's included
+- [FAQ](https://medigify.com/faq): free questions, exams covered, the app, flashcards
+- [Install the app](https://medigify.com/pwa-guide): add Medigify to an Android or iPhone home screen
+
+## Policies
+
+- [Terms and Conditions](https://medigify.com/terms)
+- [Privacy Policy](https://medigify.com/privacy)
+- [Refund Policy](https://medigify.com/return-refund-policy)
+- [Shipping Policy](https://medigify.com/shipping-policy)
+- [Cancellation Policy](https://medigify.com/cancellation-policy)
+
+## Contact
+
+- Phone: +92 300 4084760
+- Location: Shalimar Link Road, Lahore, Pakistan

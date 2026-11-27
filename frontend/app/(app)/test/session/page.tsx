@@ -284,7 +284,7 @@ function TestRunner() {
             </p>
             <div className="mt-5 flex gap-3">
               <SecondaryButton onClick={() => setConfirmOpen(false)}>Keep going</SecondaryButton>
-              <PrimaryButton onClick={() => void finish()}>Submit</PrimaryButton>
+              <PrimaryButton onClick={() => void finish()}>Finish test</PrimaryButton>
             </div>
           </div>
         </div>

@@ -132,7 +132,7 @@ export async function POST() {
   }
 
   let currentModules: string[] = (profile?.purchased_modules as string[]) ?? [];
-  let currentExpiry: ModuleExpiry = (profile?.modules_expiry as ModuleExpiry) ?? {};
+  const currentExpiry: ModuleExpiry = (profile?.modules_expiry as ModuleExpiry) ?? {};
   let processed = 0;
 
   for (const purchase of eligiblePurchases) {

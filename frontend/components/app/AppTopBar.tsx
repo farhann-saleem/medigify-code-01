@@ -20,7 +20,7 @@ export default function AppTopBar() {
     <header className="sticky top-0 z-40 border-b border-border bg-bg-primary pt-[env(safe-area-inset-top)]">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
         <div className="flex items-center gap-3">
-          <Link href="/?landing" aria-label="Medigify — about">
+          <Link href="/?landing" aria-label="Medigify home">
             <Wordmark className="text-[22px]" />
           </Link>
           {IS_STAGING && <span className="label-mono rounded border border-warning/50 px-1.5 py-0.5 !text-warning">Staging</span>}

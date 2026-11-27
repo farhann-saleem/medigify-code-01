@@ -23,7 +23,7 @@ export default function PaymentSuccessContent() {
   useEffect(() => {
     if (isLoading || initialModulesRef.current === null) return;
     if (purchasedModules.length > initialModulesRef.current) {
-      setUnlocked(true);
+      void Promise.resolve().then(() => setUnlocked(true));
     }
   }, [purchasedModules, isLoading]);
 

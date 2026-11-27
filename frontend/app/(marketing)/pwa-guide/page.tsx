@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowLeft, Download, Share2, Smartphone } from 'lucide-react';
 
@@ -22,6 +23,12 @@ const INSTALL_STEPS = [
   },
 ];
 
+export const metadata: Metadata = {
+  title: 'Install the app',
+  description: 'Install Medigify on your Android phone or iPhone from the browser in under a minute. No app store needed.',
+  alternates: { canonical: '/pwa-guide' },
+};
+
 export default function PwaGuidePage() {
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-14">
@@ -33,7 +40,7 @@ export default function PwaGuidePage() {
         Back to homepage
       </Link>
 
-      <div className="mt-6 rounded-3xl border border-border bg-gradient-to-br from-accent/10 via-bg-surface to-bg-primary p-6 md:p-10">
+      <div className="mt-6 rounded-3xl border border-border bg-bg-surface p-6 md:p-10">
         <div className="max-w-3xl">
           <div className="w-14 h-14 rounded-2xl bg-accent/15 border border-accent/20 flex items-center justify-center mb-5">
             <Smartphone className="w-7 h-7 text-accent" />

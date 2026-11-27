@@ -3,6 +3,8 @@ import PolicyPage from '@/components/layout/PolicyPage';
 
 export const metadata: Metadata = {
   title: 'Shipping Policy',
+  description: 'Medigify modules are digital: how and when you get access after paying.',
+  alternates: { canonical: '/shipping-policy' },
 };
 
 export default function ShippingPolicyPage() {

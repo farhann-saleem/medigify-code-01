@@ -225,10 +225,7 @@ export function Hero() {
     <section aria-labelledby="hero-heading" className="mx-auto max-w-6xl px-4 pt-10 pb-6 sm:px-6 md:pt-20">
       <div className="grid items-center gap-8 md:grid-cols-[1.05fr_1fr] md:gap-4">
         <div>
-          <Enter>
-            <p className="label-mono">For Pakistani medical students</p>
-          </Enter>
-          <h1 id="hero-heading" aria-label="Ace Your Medical Exams, One Question at a Time" className="display mt-4 text-[42px] leading-[1.04] text-text-primary [text-wrap:balance] sm:text-[60px] md:text-[70px]">
+          <h1 id="hero-heading" aria-label="Ace Your Medical Exams, One Question at a Time" className="display text-[42px] leading-[1.04] text-text-primary [text-wrap:balance] sm:text-[60px] md:text-[70px]">
             <span aria-hidden>
               <Kinetic text="Ace Your Medical Exams," delay={120} />
               <br />
@@ -239,7 +236,7 @@ export function Hero() {
           </h1>
           <Enter delay={160}>
             <p className="mt-5 max-w-md text-[17px] leading-relaxed text-text-secondary">
-              Pakistan&apos;s smartest question bank, past papers, spaced-repetition flashcards, and high-yield mock tests —
+              Pakistan&apos;s smartest question bank, past papers, spaced-repetition flashcards, and high-yield mock tests,
               built around how you actually study.
             </p>
           </Enter>
@@ -475,8 +472,7 @@ export function HowItWorks() {
   return (
     <section id="how-it-works" aria-labelledby="how-heading" className="mx-auto max-w-6xl scroll-mt-16 px-4 pt-16 pb-4 sm:px-6 md:pt-24">
       <Rise>
-        <p className="label-mono">How it works</p>
-        <h2 id="how-heading" className="display mt-3 max-w-xl text-[40px] leading-[1.02] text-text-primary md:text-[56px]">
+        <h2 id="how-heading" className="display max-w-xl text-[40px] leading-[1.02] text-text-primary md:text-[56px]">
           Less re-reading. More remembering.
         </h2>
         <p className="mt-3 max-w-lg text-[17px] leading-relaxed text-text-secondary">
@@ -510,13 +506,13 @@ export function HowItWorks() {
 export function ClosingCta() {
   const { user, isLoading } = useUser();
   const loggedIn = !isLoading && !!user;
-  const cls = 'inline-flex min-h-[52px] items-center rounded-xl bg-bg-primary px-6 font-semibold text-text-primary';
+  const cls = 'inline-flex min-h-[60px] items-center rounded-2xl bg-bg-primary px-8 text-[17px] font-semibold text-text-primary';
   return (
     <section aria-labelledby="cta-heading" className="mx-auto max-w-6xl px-4 py-20 sm:px-6 md:py-28">
       <Rise>
         <div className="rounded-[32px] btn-solid px-6 py-12 text-center md:py-16">
           <h2 id="cta-heading" className="display mx-auto max-w-2xl text-[40px] leading-[1.02] md:text-[60px]">
-            Your next exam is closer than it looks.
+            Your next exam is closer than it looks
           </h2>
           <p className="mx-auto mt-4 max-w-md opacity-75">Start with five free questions in every subject. No card needed.</p>
           <div className="mt-8 flex justify-center">

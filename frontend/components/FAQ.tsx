@@ -15,6 +15,7 @@ export default function FAQ() {
     },
     {
       question: 'Can I use it on my phone?',
+      plain: 'Absolutely. Medigify is built mobile-first as a Progressive Web App. Install it from your browser, no app store needed.',
       answer: (
         <>
           Absolutely. Medigify is built mobile-first as a Progressive Web App. Install it from your browser, no app store needed.{" "}
@@ -46,15 +47,26 @@ export default function FAQ() {
     },
   ];
 
+  // FAQPage structured data for search results (static text, '<' escaped).
+  const schema = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faqItems.map((f) => ({
+      '@type': 'Question',
+      name: f.question,
+      acceptedAnswer: { '@type': 'Answer', text: typeof f.answer === 'string' ? f.answer : (f.plain ?? '') },
+    })),
+  }).replace(/</g, '\\u003c');
+
   return (
     <section className="py-12 md:py-20" aria-labelledby="faq-heading">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: schema }} />
       <div className="mx-auto grid max-w-6xl gap-8 px-4 sm:px-6 md:grid-cols-[1fr_1.4fr]">
         <div>
-          <p className="label-mono">FAQ</p>
-          <h1 id="faq-heading" className="display mt-3 text-5xl text-text-primary md:text-7xl">
+          <h1 id="faq-heading" className="display text-5xl text-text-primary md:text-7xl">
             Questions,
             <br />
-            answered.
+            answered
           </h1>
           <p className="mt-5 max-w-xs text-[15px] leading-relaxed text-text-secondary">
             Still stuck? Call us on{' '}

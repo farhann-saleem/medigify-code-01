@@ -10,7 +10,7 @@ interface PaywallBannerProps {
 
 export default function PaywallBanner({ questionsRemaining }: PaywallBannerProps) {
   return (
-    <div className="relative overflow-hidden rounded-xl border border-accent/30 bg-gradient-to-br from-accent/10 via-bg-surface to-bg-surface p-6 md:p-8 text-center shadow-lg">
+    <div className="relative overflow-hidden rounded-xl border border-accent/30 bg-bg-surface p-6 md:p-8 text-center shadow-lg">
       {/* Decorative glow */}
       <div className="absolute -top-10 left-1/2 -translate-x-1/2 w-40 h-40 bg-accent/20 rounded-full blur-3xl pointer-events-none" />
 
@@ -21,7 +21,7 @@ export default function PaywallBanner({ questionsRemaining }: PaywallBannerProps
         </div>
 
         <h2 className="font-heading text-xl md:text-2xl font-bold text-text-primary mb-2">
-          You've reached your free limit
+          You&apos;ve reached your free limit
         </h2>
         <p className="text-text-secondary text-sm md:text-base mb-6 max-w-sm mx-auto leading-relaxed">
           Free accounts get <span className="font-semibold text-text-primary">5 MCQs per subject</span>.

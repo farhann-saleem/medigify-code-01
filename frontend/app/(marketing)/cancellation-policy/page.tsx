@@ -3,6 +3,8 @@ import PolicyPage from '@/components/layout/PolicyPage';
 
 export const metadata: Metadata = {
   title: 'Cancellation Policy',
+  description: 'How to cancel a Medigify purchase and what happens to your access.',
+  alternates: { canonical: '/cancellation-policy' },
 };
 
 export default function CancellationPolicyPage() {

@@ -1,5 +1,10 @@
 import { BoardsStrip, ClosingCta, Hero, HowItWorks } from '@/components/landing/Landing';
+import type { Metadata } from 'next';
 import IntroSplash from '@/components/landing/IntroSplash';
+
+export const metadata: Metadata = {
+  alternates: { canonical: '/' },
+};
 
 export default function HomePage() {
   return (

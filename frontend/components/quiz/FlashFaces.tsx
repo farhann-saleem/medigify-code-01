@@ -59,7 +59,7 @@ function DeleteButton({ onDelete }: { onDelete: () => void }) {
         else setArmed(true);
       }}
       aria-label={armed ? 'Tap again to delete this card' : 'Delete card'}
-      className={`absolute right-3 top-3 flex h-10 items-center justify-center gap-1.5 rounded-full text-xs font-bold uppercase tracking-[0.08em] transition-all ${
+      className={`absolute right-3 top-3 flex h-10 items-center justify-center gap-1.5 rounded-full text-xs font-bold transition-all ${
         armed ? 'bg-error px-3.5 text-white' : 'w-10 border border-card-line bg-card-bg text-card-fg'
       }`}
     >
@@ -112,8 +112,8 @@ function Panel({
           {save.saved ? <BookmarkCheck className="h-4 w-4" /> : <Bookmark className="h-4 w-4" />}
         </button>
       )}
-      <span className="absolute bottom-3 left-3 text-[10px] font-bold uppercase tracking-[0.12em] text-card-muted">{q.subject}</span>
-      <span className="absolute bottom-3 right-3 rounded-full bg-card-fg px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-card-bg">
+      <span className="absolute bottom-3 left-3 text-[12px] font-bold text-card-muted">{q.subject}</span>
+      <span className="absolute bottom-3 right-3 rounded-full bg-card-fg px-2.5 py-1 text-[12px] font-bold text-card-bg">
         {pill}
       </span>
     </div>
@@ -121,12 +121,12 @@ function Panel({
 }
 
 function Label({ children }: { children: React.ReactNode }) {
-  return <p className="truncate text-[11px] font-semibold uppercase tracking-[0.14em] text-card-muted">{children}</p>;
+  return <p className="truncate text-[12px] font-semibold text-card-muted">{children}</p>;
 }
 
 function Footer({ children }: { children: React.ReactNode }) {
   return (
-    <p className="mt-auto border-t border-card-line pt-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-card-muted">
+    <p className="mt-auto border-t border-card-line pt-3 text-[12px] font-semibold text-card-muted">
       {children}
     </p>
   );

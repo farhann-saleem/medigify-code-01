@@ -93,7 +93,7 @@ function Row({ label, value, muted }: { label: string; value: React.ReactNode; m
   return (
     <div className="flex min-h-[54px] items-center justify-between gap-4 px-4 py-3">
       <span className="text-sm text-text-secondary">{label}</span>
-      <span className={`truncate text-right text-[15px] font-medium ${muted ? 'text-text-secondary' : 'text-text-primary'}`}>{value || '—'}</span>
+      <span className={`truncate text-right text-[15px] font-medium ${muted ? 'text-text-secondary' : 'text-text-primary'}`}>{value || 'Not set'}</span>
     </div>
   );
 }

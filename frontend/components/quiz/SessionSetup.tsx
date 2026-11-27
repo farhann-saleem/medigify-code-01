@@ -202,7 +202,7 @@ export default function SessionSetup({
                     }`}
                   >
                     <span className="flex w-full items-center justify-between">
-                      <span className={`text-[11px] font-semibold uppercase tracking-[0.12em] ${active ? 'opacity-70' : 'text-text-secondary'}`}>
+                      <span className={`text-[12px] font-semibold ${active ? 'opacity-70' : 'text-text-secondary'}`}>
                         {locked ? 'Locked' : 'Owned'}
                       </span>
                       {active ? <Check className="h-4 w-4" /> : locked ? <Lock className="h-3.5 w-3.5 text-text-secondary" /> : null}

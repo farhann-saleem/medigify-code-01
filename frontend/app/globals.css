@@ -299,22 +299,21 @@ body {
 .glass { background: var(--bg-surface); }
 .noise-bg { position: relative; }
 
-/* Small spaced caps label: "FOUNDER", "SUBJECT · 12/40" */
+/* Small quiet label, sentence case: "Subject", "Your results" */
 .label-mono {
   font-family: var(--font-body);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0;
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }
 
-/* Big display type — Space Grotesk, tight tracking */
+/* Big display type: Space Grotesk, near-normal tracking */
 .display {
   font-family: var(--font-display);
   font-weight: 700;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.01em;
   line-height: 0.98;
 }
 

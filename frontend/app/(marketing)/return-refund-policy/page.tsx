@@ -3,6 +3,8 @@ import PolicyPage from '@/components/layout/PolicyPage';
 
 export const metadata: Metadata = {
   title: 'Return / Refund Policy',
+  description: 'When and how you can get a refund for a Medigify module purchase.',
+  alternates: { canonical: '/return-refund-policy' },
 };
 
 export default function ReturnRefundPolicyPage() {

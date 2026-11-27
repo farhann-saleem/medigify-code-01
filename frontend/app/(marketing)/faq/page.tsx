@@ -4,6 +4,7 @@ import FAQ from '@/components/FAQ';
 export const metadata: Metadata = {
   title: 'FAQ',
   description: 'Answers to common questions about Medigify: free questions, exams covered, the app, flashcards and more.',
+  alternates: { canonical: '/faq' },
 };
 
 export default function FaqPage() {

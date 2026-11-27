@@ -114,7 +114,7 @@ function YourTests({
           {running && (
             <Link href={running.url} className="mb-3 flex items-center gap-3 rounded-2xl btn-solid p-4">
               <span className="flex-1">
-                <span className="block text-[11px] font-semibold uppercase tracking-[0.12em] opacity-70">In progress</span>
+                <span className="block text-[12px] font-semibold opacity-70">In progress</span>
                 <span className="display mt-1 block text-[24px]">
                   {running.answered}/{running.total} answered
                 </span>
@@ -207,7 +207,7 @@ export default function HomePage() {
       ) : (
         <Link href={focus.href} className="btn-solid group mt-5 flex items-center gap-4 rounded-[28px] p-5">
           <div className="flex-1">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] opacity-70">{focus.kicker}</p>
+            <p className="text-[12px] font-semibold opacity-70">{focus.kicker}</p>
             <p className="display mt-1.5 text-[30px]">{focus.title}</p>
           </div>
           <span className="flex h-12 w-12 items-center justify-center rounded-full border border-current/25 transition-transform group-hover:translate-x-0.5">

@@ -4,7 +4,8 @@ import { safeNext } from '@/lib/next-path';
 
 export const metadata: Metadata = {
   title: 'Log in',
-  description: 'Log in to Medigify with Google.',
+  description: 'Log in to Medigify with your Google account.',
+  alternates: { canonical: '/login' },
 };
 
 /**
@@ -16,7 +17,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   return (
     <main id="main-content" className="flex min-h-dvh items-center justify-center bg-bg-surface px-4 py-10">
       <div className="modal-panel flex w-full justify-center">
-        <LoginCard next={safeNext(next)} />
+        <LoginCard next={safeNext(next)} asPage />
       </div>
     </main>
   );

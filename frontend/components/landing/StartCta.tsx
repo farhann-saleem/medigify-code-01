@@ -9,7 +9,7 @@ import { LoginButton } from '@/components/auth/LoginModal';
 export default function StartCta({ className = '' }: { className?: string }) {
   const { user, isLoading } = useUser();
   const loggedIn = !isLoading && !!user;
-  const cls = `btn-solid inline-flex min-h-[52px] items-center gap-2 rounded-xl px-6 font-semibold ${className}`;
+  const cls = `btn-solid inline-flex min-h-[60px] items-center gap-2.5 rounded-2xl px-8 text-[17px] font-semibold ${className}`;
   if (loggedIn) {
     return (
       <Link href="/dashboard" className={cls}>

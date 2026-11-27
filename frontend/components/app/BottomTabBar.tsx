@@ -27,7 +27,7 @@ export default function BottomTabBar() {
                 }`}
               >
                 <Icon className="h-[22px] w-[22px]" strokeWidth={active ? 2.2 : 1.6} />
-                <span className="font-mono text-[9.5px] font-medium uppercase tracking-[0.08em]">{label}</span>
+                <span className="text-[11px] font-medium">{label}</span>
               </Link>
             </li>
           );

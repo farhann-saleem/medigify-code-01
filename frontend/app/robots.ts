@@ -5,7 +5,8 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: '*',
       allow: '/',
-      disallow: '/practice/session',
+      // Private, login-only pages: nothing useful for search.
+      disallow: ['/dashboard', '/practice', '/test', '/flashcards', '/profile', '/welcome', '/payment', '/api/'],
     },
     sitemap: 'https://medigify.com/sitemap.xml',
   };

@@ -10,9 +10,11 @@ import GoogleButton from './GoogleButton';
  * The one login UI, used by the popup and by the /login page.
  * Google only; staging also offers its one-tap test accounts (folded away).
  */
-export default function LoginCard({ next, onClose }: { next?: string; onClose?: () => void }) {
+export default function LoginCard({ next, onClose, asPage = false }: { next?: string; onClose?: () => void; asPage?: boolean }) {
+  // The /login page needs an H1; inside the popup it's a dialog title (h2).
+  const Title = asPage ? 'h1' : 'h2';
   return (
-    <div className="relative w-full max-w-[420px] rounded-[28px] border border-border bg-bg-primary px-6 pb-6 pt-9 text-center shadow-[0_30px_80px_-24px_rgba(0,0,0,0.55)] sm:px-9">
+    <div className="relative w-full max-w-[420px] rounded-[28px] border border-border bg-bg-primary px-6 pb-6 pt-9 text-center shadow-[0_1px_2px_rgba(0,0,0,0.10),0_6px_16px_-4px_rgba(0,0,0,0.16),0_24px_48px_-16px_rgba(0,0,0,0.28)] sm:px-9">
       {onClose ? (
         <button
           type="button"
@@ -33,15 +35,15 @@ export default function LoginCard({ next, onClose }: { next?: string; onClose?: 
       )}
 
       <Wordmark className="text-[26px]" />
-      <h2 id="login-title" className="display mt-5 text-[30px] leading-[1.1] text-text-primary">
+      <Title id="login-title" className="display mt-5 text-[30px] leading-[1.1] text-text-primary">
         Log in to Medigify
-      </h2>
+      </Title>
       <p className="mx-auto mt-3 max-w-[320px] text-[15px] leading-relaxed text-text-secondary">
         One account for the website and the app. Log in to try 5 free MCQs in every subject.
       </p>
 
       <div className="mt-7">
-        <GoogleButton />
+        <GoogleButton next={next} />
       </div>
 
       <p className="mt-1 text-xs leading-relaxed text-text-secondary">

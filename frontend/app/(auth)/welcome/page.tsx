@@ -160,8 +160,7 @@ function WelcomeForm() {
   return (
     <form onSubmit={submit} noValidate>
       <div className="enter">
-        <p className="label-mono">Almost there</p>
-        <h1 className="display mt-3 text-[38px] leading-[1.05] text-text-primary">A few quick details</h1>
+        <h1 className="display text-[38px] leading-[1.05] text-text-primary">A few quick details</h1>
         <p className="mt-3 text-[15px] leading-relaxed text-text-secondary">
           Only your phone number is needed. The rest helps us show the right subjects and past papers, and you can skip it.
         </p>
