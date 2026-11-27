@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { hideTabsOn } from '@/components/app/appNav';
 import { CheckCircle2, X, XCircle } from 'lucide-react';
 import type { MCQ, MCQExplanation } from '@/lib/types';
 import { getDifficultyColor, getDifficultyLabel } from '@/lib/utils';
@@ -175,9 +177,21 @@ export function Explanation({ question, selected }: { question: MCQ; selected?: 
 }
 
 /* ── Bottom action bar (pinned on phones) ───────────────────────────────── */
+/**
+ * Pinned to the bottom on phones. When the app's bottom tab bar is showing
+ * on this screen, it sits just above the tabs instead of under them.
+ */
 export function BottomBar({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const tabsVisible = !hideTabsOn(pathname);
+  const position = tabsVisible
+    ? 'bottom-[calc(4rem+env(safe-area-inset-bottom))] pb-3'
+    : 'bottom-0 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]';
+
   return (
-    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-bg-surface px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] md:static md:z-auto md:mt-6 md:border-0 md:bg-transparent md:p-0">
+    <div
+      className={`fixed inset-x-0 z-40 border-t border-border bg-bg-surface px-4 pt-3 ${position} md:static md:z-auto md:mt-6 md:border-0 md:bg-transparent md:p-0`}
+    >
       <div className="mx-auto flex max-w-2xl gap-3">{children}</div>
     </div>
   );
