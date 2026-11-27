@@ -33,35 +33,44 @@ const SHORT: Record<string, string> = {
 
 const SIZE = 320;
 const C = SIZE / 2;
-const R = 146; // outer radius
-const R0 = 24; // hole
-const EXPLODE = 3; // gap between petals
-const ROUND = 9; // corner rounding (stroke width)
+const R = 150; // outer radius (10px margin inside the viewBox)
+const R0 = 50; // centre hole (holds the overall %)
+const GAP = 5; // constant gap between petals, px
+const RC = 7; // petal corner radius, px
 
 function polar(r: number, a: number) {
   return [C + r * Math.cos(a), C + r * Math.sin(a)] as const;
 }
 
-function wedge(r0: number, r1: number, a0: number, a1: number, shift: number) {
-  const mid = (a0 + a1) / 2;
-  const dx = Math.cos(mid) * shift;
-  const dy = Math.sin(mid) * shift;
+/**
+ * Annular sector shrunk by RC on every side, so a round-joined stroke of
+ * width 2·RC grows it back to exactly [r0, r1] × [a0, a1] with rounded corners.
+ * The angular inset is computed per radius, so the gap stays GAP px wide all
+ * the way to the centre (no overlap near the hole).
+ */
+function petal(r0: number, r1: number, a0: number, a1: number) {
+  const ri = r0 + RC;
+  const ro = Math.max(ri + 0.5, r1 - RC);
+  const ins = (r: number) => (GAP / 2 + RC) / r;
   const p = (r: number, a: number) => {
     const [x, y] = polar(r, a);
-    return `${(x + dx).toFixed(2)} ${(y + dy).toFixed(2)}`;
+    return `${x.toFixed(2)} ${y.toFixed(2)}`;
   };
-  const large = a1 - a0 > Math.PI ? 1 : 0;
+  const oa0 = a0 + ins(ro);
+  const oa1 = a1 - ins(ro);
+  const ia0 = a0 + ins(ri);
+  const ia1 = a1 - ins(ri);
   return [
-    `M ${p(r0, a0)}`,
-    `L ${p(r1, a0)}`,
-    `A ${r1} ${r1} 0 ${large} 1 ${p(r1, a1)}`,
-    `L ${p(r0, a1)}`,
-    `A ${r0} ${r0} 0 ${large} 0 ${p(r0, a0)}`,
+    `M ${p(ri, ia0)}`,
+    `L ${p(ro, oa0)}`,
+    `A ${ro} ${ro} 0 0 1 ${p(ro, oa1)}`,
+    `L ${p(ri, ia1)}`,
+    `A ${ri} ${ri} 0 0 0 ${p(ri, ia0)}`,
     'Z',
   ].join(' ');
 }
 
-export default function SubjectWheel({ data }: { data: SubjectDatum[] }) {
+export default function SubjectWheel({ data, overall = null }: { data: SubjectDatum[]; overall?: number | null }) {
   const weakest = useMemo(() => {
     const scored = data.filter((d) => d.accuracy !== null);
     return scored.length ? scored.reduce((a, b) => (a.accuracy! <= b.accuracy! ? a : b)).subject : data[0]?.subject;
@@ -72,68 +81,69 @@ export default function SubjectWheel({ data }: { data: SubjectDatum[] }) {
   const n = data.length;
   if (!n) return null;
   const step = (Math.PI * 2) / n;
-  const pad = ROUND / 2 / R + 0.02; // angular inset so rounded strokes don't touch
   const sel = data.find((d) => d.subject === selected);
 
   return (
     <div>
-      <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="mx-auto block w-full max-w-[360px]" role="img" aria-label="Accuracy by subject">
+      <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="mx-auto block w-full max-w-[340px]" role="img" aria-label="Accuracy by subject">
         {data.map((d, i) => {
-          const a0 = -Math.PI / 2 + i * step + pad;
-          const a1 = -Math.PI / 2 + (i + 1) * step - pad;
+          const a0 = -Math.PI / 2 + i * step;
+          const a1 = a0 + step;
           const mid = (a0 + a1) / 2;
-          const fillR = d.accuracy === null ? 0 : R0 + ((R - R0) * d.accuracy) / 100;
+          const tried = d.accuracy !== null;
+          const fillR = tried && d.accuracy! > 0 ? Math.max(R0 + 2 * RC + 4, R0 + ((R - R0) * d.accuracy!) / 100) : 0;
           const isSel = d.subject === selected;
-          const labelR = R * 0.8;
-          const [lx, ly] = polar(labelR + EXPLODE, mid);
-          const onFill = fillR >= labelR + 16;
+          // Label sits inside the light petal when it's big, otherwise in the
+          // dark track above it — never on the edge between them.
+          const onFill = fillR > R0 + (R - R0) * 0.62;
+          const labelR = onFill ? (R0 + fillR) / 2 + 8 : (Math.max(fillR, R0) + R) / 2 + 2;
+          const [lx, ly] = polar(labelR, mid);
 
           return (
             <g
               key={d.subject}
               role="button"
               tabIndex={0}
-              aria-label={`${d.subject}: ${d.accuracy === null ? 'no answers yet' : `${d.accuracy}% accuracy`}, ${d.answered} answered`}
+              aria-label={`${d.subject}: ${tried ? `${d.accuracy}% accuracy` : 'not tried yet'}, ${d.answered} answered`}
               onClick={() => setPicked(d.subject)}
               onMouseEnter={() => setPicked(d.subject)}
               onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setPicked(d.subject)}
               className="cursor-pointer outline-none"
-              style={{ opacity: isSel ? 1 : 0.82, transition: 'opacity 150ms' }}
             >
-              <title>{`${d.subject} · ${d.accuracy === null ? 'no answers yet' : `${d.accuracy}%`} · ${d.answered} answered`}</title>
-              {/* track */}
+              <title>{`${d.subject} · ${tried ? `${d.accuracy}%` : 'not tried'} · ${d.answered} answered`}</title>
+              {/* track (100%) */}
               <path
-                d={wedge(R0, R, a0, a1, EXPLODE)}
+                d={petal(R0, R, a0, a1)}
                 fill="var(--text-primary)"
-                fillOpacity={isSel ? 0.2 : 0.12}
                 stroke="var(--text-primary)"
-                strokeOpacity={isSel ? 0.2 : 0.12}
-                strokeWidth={ROUND}
+                opacity={isSel ? 0.22 : tried ? 0.13 : 0.07}
+                strokeWidth={2 * RC}
                 strokeLinejoin="round"
+                style={{ transition: 'opacity 150ms' }}
               />
-              {/* value */}
-              {fillR > R0 + 2 && (
+              {/* accuracy */}
+              {fillR > 0 && (
                 <path
-                  d={wedge(R0, fillR, a0, a1, EXPLODE)}
+                  d={petal(R0, fillR, a0, a1)}
                   fill="var(--text-primary)"
                   stroke="var(--text-primary)"
-                  strokeWidth={ROUND}
+                  opacity={isSel ? 1 : 0.85}
+                  strokeWidth={2 * RC}
                   strokeLinejoin="round"
-                  style={{ transition: 'd 400ms ease' }}
                 />
               )}
               {/* direct label */}
               <text
                 x={lx}
-                y={ly - 3}
+                y={ly - 2}
                 textAnchor="middle"
                 className="font-display"
-                fontSize="19"
+                fontSize="21"
                 fontWeight="700"
-                letterSpacing="-0.5"
                 fill={onFill ? 'var(--bg-primary)' : 'var(--text-primary)'}
+                fillOpacity={tried ? 1 : 0.45}
               >
-                {d.accuracy === null ? '–' : d.accuracy}
+                {tried ? d.accuracy : '–'}
               </text>
               <text
                 x={lx}
@@ -141,13 +151,23 @@ export default function SubjectWheel({ data }: { data: SubjectDatum[] }) {
                 textAnchor="middle"
                 fontSize="9.5"
                 fontWeight="600"
+                letterSpacing="0.3"
                 fill={onFill ? 'var(--bg-primary)' : 'var(--text-secondary)'}
+                fillOpacity={tried ? 1 : 0.6}
               >
                 {SHORT[d.subject] ?? d.subject.slice(0, 8)}
               </text>
             </g>
           );
         })}
+
+        {/* overall accuracy in the hole */}
+        <text x={C} y={C + 4} textAnchor="middle" className="font-display" fontSize="26" fontWeight="700" fill="var(--text-primary)">
+          {overall === null ? '–' : `${overall}%`}
+        </text>
+        <text x={C} y={C + 19} textAnchor="middle" fontSize="8.5" fontWeight="600" letterSpacing="1" fill="var(--text-secondary)">
+          OVERALL
+        </text>
       </svg>
 
       {/* Selected subject detail */}

@@ -6,6 +6,7 @@ import { useUser } from '@/hooks/useUser';
 import { APP_NAV, isActive } from './appNav';
 import Wordmark from '@/components/brand/Wordmark';
 import ThemeToggle from '@/components/ui/ThemeToggle';
+import NotificationBell from './NotificationBell';
 
 // Staging database ref (public, not a secret) — shows a STAGING tag so testers never confuse it with live.
 const IS_STAGING = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? '').includes('alkwdqwyggcfwbfixhcq');
@@ -46,6 +47,7 @@ export default function AppTopBar() {
 
         <div className="flex items-center gap-2">
           <ThemeToggle compact />
+          {user && <NotificationBell />}
           {isLoading ? null : isPro ? (
             <span className="label-mono rounded-full border border-border px-2.5 py-1 !text-text-primary">
               {isPremium ? 'Premium' : 'Pro'}

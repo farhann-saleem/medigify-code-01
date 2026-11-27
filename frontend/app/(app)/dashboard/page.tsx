@@ -2,12 +2,10 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, ArrowUpRight, Lock } from 'lucide-react';
+import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import { useUser } from '@/hooks/useUser';
 import { DAILY_GOAL, fetchHomeData, peekRunningTest, type HomeData } from '@/lib/home';
-import { catalogModules, catalogSubjects, useCatalog } from '@/lib/questions';
-import { getDaysRemaining } from '@/lib/pricing';
-import { formatClock } from '@/lib/tests';
+import { catalogSubjects, useCatalog } from '@/lib/questions';
 import SubjectWheel, { SubjectMeters, type SubjectDatum } from '@/components/charts/SubjectWheel';
 
 const q = (o: Record<string, string>) => new URLSearchParams(o).toString();
@@ -81,7 +79,7 @@ const ArtNumber = ({ n, unit }: { n: string; unit: string }) => (
 );
 
 export default function HomePage() {
-  const { firstName, purchasedModules, modulesExpiry, isPremium } = useUser();
+  const { firstName } = useUser();
   const { rows: catalogRows } = useCatalog();
   const [data, setData] = useState<HomeData | null>(null);
   const [running, setRunning] = useState<ReturnType<typeof peekRunningTest>>(null);
@@ -96,7 +94,6 @@ export default function HomePage() {
   }, []);
 
   const catalog = useMemo(() => catalogRows ?? [], [catalogRows]);
-  const modules = useMemo(() => catalogModules(catalog), [catalog]);
 
   const wheel: SubjectDatum[] = useMemo(() => {
     const by = new Map((data?.stats?.by_subject ?? []).map((r) => [r.subject, r]));
@@ -174,7 +171,7 @@ export default function HomePage() {
       <section className="mt-8">
         <Heading right={<span className="label-mono">Accuracy %</span>}>Your subjects</Heading>
         <div className="rounded-[28px] border border-border p-4">
-          {wheel.length ? <SubjectWheel data={wheel} /> : <div className="aspect-square animate-pulse rounded-full bg-bg-surface" />}
+          {wheel.length ? <SubjectWheel data={wheel} overall={accuracy} /> : <div className="aspect-square animate-pulse rounded-full bg-bg-surface" />}
           <details className="mt-3">
             <summary className="label-mono cursor-pointer py-1">Show as list</summary>
             <div className="mt-2">
@@ -184,58 +181,6 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Keep going: last test + modules */}
-      <section className="mt-8">
-        <Heading>Keep going</Heading>
-        <div className="swipe-row">
-          <Link
-            href={data?.lastTest ? `/test/result/${data.lastTest.id}` : '/test'}
-            className="flex w-[62%] max-w-[240px] flex-col rounded-[28px] border border-border bg-bg-surface p-5"
-          >
-            <p className="label-mono">Last test</p>
-            {data?.lastTest ? (
-              <>
-                <p className="display tabular mt-3 text-[64px] text-text-primary">
-                  {Math.round((data.lastTest.correct_count / data.lastTest.question_count) * 100)}
-                  <span className="text-2xl text-text-secondary">%</span>
-                </p>
-                <p className="mt-auto pt-3 text-sm text-text-secondary">
-                  {data.lastTest.correct_count}/{data.lastTest.question_count} · {formatClock(data.lastTest.duration_seconds)} min · Review
-                </p>
-              </>
-            ) : (
-              <>
-                <p className="display mt-3 text-[30px] text-text-primary">No tests yet</p>
-                <p className="mt-auto pt-3 text-sm text-text-secondary">Take your first one →</p>
-              </>
-            )}
-          </Link>
-
-          {modules.map((m) => {
-            const owned = purchasedModules.includes(m.name);
-            const exp = modulesExpiry[m.name];
-            return (
-              <Link
-                key={m.name}
-                href={owned ? `/practice` : '/pricing'}
-                className={`flex w-[52%] max-w-[200px] flex-col rounded-[28px] border p-5 ${owned ? 'border-border bg-bg-surface' : 'border-dashed border-border'}`}
-              >
-                <p className="label-mono">{owned ? 'Module' : 'Locked'}</p>
-                <p className={`display mt-3 text-[24px] ${owned ? 'text-text-primary' : 'text-text-secondary'}`}>
-                  {m.name.replace(' Module', '').replace(' and ', ' & ')}
-                </p>
-                <p className="label-mono mt-auto flex items-center gap-1.5 pt-4">
-                  {owned ? (exp ? `${getDaysRemaining(exp)} days left` : 'Owned') : (
-                    <>
-                      <Lock className="h-3 w-3" /> {isPremium ? '' : 'Unlock'}
-                    </>
-                  )}
-                </p>
-              </Link>
-            );
-          })}
-        </div>
-      </section>
     </div>
   );
 }
