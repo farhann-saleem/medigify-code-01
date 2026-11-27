@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import DemoLoginPanel from '@/components/app/DemoLoginPanel';
 import { Mail, Lock, AlertCircle, Loader2, Eye, EyeOff } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import { createClient } from '@/lib/supabase/client';
@@ -126,6 +127,9 @@ export default function LoginPage() {
       </div>
 
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-[480px]">
+        <div className="px-4 sm:px-0">
+          <DemoLoginPanel />
+        </div>
         <div className="bg-bg-surface border border-border px-4 py-8 shadow-lg shadow-black/5 sm:rounded-2xl sm:px-12">
           <form className="space-y-6" onSubmit={handleLogin}>
             {error && (

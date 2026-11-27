@@ -6,6 +6,9 @@ import { Zap } from 'lucide-react';
 import { useUser } from '@/hooks/useUser';
 import { APP_NAV, isActive } from './appNav';
 
+// Staging database ref (public, not a secret) — shows a STAGING tag so testers never confuse it with live.
+const IS_STAGING = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? '').includes('alkwdqwyggcfwbfixhcq');
+
 export default function AppTopBar() {
   const pathname = usePathname();
   const { user, firstName, isPro, isPremium } = useUser();
@@ -14,9 +17,16 @@ export default function AppTopBar() {
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-bg-primary pt-[env(safe-area-inset-top)]">
       <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-        <Link href="/dashboard" className="font-heading text-xl font-bold tracking-tight text-text-primary">
-          Medi<span className="gradient-text">gify</span>
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link href="/dashboard" className="font-heading text-xl font-bold tracking-tight text-text-primary">
+            Medi<span className="gradient-text">gify</span>
+          </Link>
+          {IS_STAGING && (
+            <span className="rounded bg-warning/20 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-warning">
+              Staging
+            </span>
+          )}
+        </div>
 
         {/* Desktop: tabs live in the top bar (bottom bar is phone-only) */}
         <nav aria-label="App navigation" className="hidden md:flex items-center gap-1">
