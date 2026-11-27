@@ -42,21 +42,28 @@ export default function FAQ() {
     {
       question: 'Will my progress be saved?',
       answer:
-        'Yes! Create a free account and all your practice history, scores, and flashcards are saved automatically to your dashboard.',
+        'Yes. Log in with Google and all your practice history, test results and flashcards are saved to your account, on the website and the app.',
     },
   ];
 
   return (
-    <section id="faq" className="scroll-mt-16 border-t border-border py-16 md:py-24" aria-labelledby="faq-heading">
+    <section className="py-12 md:py-20" aria-labelledby="faq-heading">
       <div className="mx-auto grid max-w-6xl gap-8 px-4 sm:px-6 md:grid-cols-[1fr_1.4fr]">
-        <h2
-          id="faq-heading"
-          className="display text-5xl md:text-7xl text-text-primary"
-        >
-          Questions,
-          <br />
-          answered.
-        </h2>
+        <div>
+          <p className="label-mono">FAQ</p>
+          <h1 id="faq-heading" className="display mt-3 text-5xl text-text-primary md:text-7xl">
+            Questions,
+            <br />
+            answered.
+          </h1>
+          <p className="mt-5 max-w-xs text-[15px] leading-relaxed text-text-secondary">
+            Still stuck? Call us on{' '}
+            <a href="tel:+923004084760" className="font-semibold text-text-primary underline underline-offset-4">
+              +92 300 4084760
+            </a>
+            .
+          </p>
+        </div>
         <div>
           <Accordion items={faqItems} />
         </div>

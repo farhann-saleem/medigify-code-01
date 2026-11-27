@@ -12,7 +12,7 @@ import { LoginButton } from '@/components/auth/LoginModal';
 /* ────────────────────────────────────────────────────────────────────────
  * Calm & premium landing. Real app UI as the preview (no phone frame),
  * one-time scroll reveals, a scroll story for "how it works", an endless
- * strip of exam boards, FAQ dropdowns. CSS + IntersectionObserver only.
+ * strip of exam boards. CSS + IntersectionObserver only.
  * ──────────────────────────────────────────────────────────────────────── */
 
 const SAMPLE: MCQ[] = [

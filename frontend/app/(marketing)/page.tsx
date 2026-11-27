@@ -1,4 +1,3 @@
-import FAQ from '@/components/landing/FAQ';
 import { BoardsStrip, ClosingCta, Hero, HowItWorks } from '@/components/landing/Landing';
 
 export default function HomePage() {
@@ -7,7 +6,6 @@ export default function HomePage() {
       <Hero />
       <BoardsStrip />
       <HowItWorks />
-      <FAQ />
       <ClosingCta />
 
       {/* JSON-LD Structured Data */}

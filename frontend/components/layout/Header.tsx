@@ -11,7 +11,7 @@ import { useUser } from '@/hooks/useUser';
 // "?landing" keeps logged-in users on the landing page instead of bouncing to the app.
 const LINKS = [
   { label: 'How it works', href: '/?landing#how-it-works' },
-  { label: 'FAQ', href: '/?landing#faq' },
+  { label: 'FAQ', href: '/faq' },
   { label: 'Pricing', href: '/pricing' },
 ];
 

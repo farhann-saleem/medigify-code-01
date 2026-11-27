@@ -9,7 +9,7 @@ const PHONE_TEL = '+923004084760';
 const EXPLORE = [
   { href: '/?landing#how-it-works', label: 'How it works' },
   { href: '/pricing', label: 'Pricing' },
-  { href: '/?landing#faq', label: 'FAQ' },
+  { href: '/faq', label: 'FAQ' },
   { href: '/pwa-guide', label: 'Install the app' },
 ];
 
