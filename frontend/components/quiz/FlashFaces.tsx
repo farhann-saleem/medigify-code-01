@@ -1,23 +1,41 @@
-import { ArrowUpRight, Check } from 'lucide-react';
+import {
+  Baby,
+  Bone,
+  Bookmark,
+  BookmarkCheck,
+  FlaskConical,
+  Grid3x3,
+  HeartPulse,
+  Microscope,
+  Pill,
+  Stethoscope,
+  Users,
+  type LucideIcon,
+} from 'lucide-react';
 import type { MCQ } from '@/lib/types';
 import { getDifficultyLabel } from '@/lib/utils';
 
 /*
  * Flashcard faces in the reference "orbit card" style:
- * light card · inset art panel (initials, pill, round arrow) · small caps label ·
- * big title · short text · hairline · footer tag.
+ * light card · inset panel (subject icon, subject name, save button) ·
+ * small caps label · big question/answer · footer hint.
  */
 
-const ABBR: Record<string, string> = {
-  Anatomy: 'An',
-  Biochemistry: 'Bc',
-  'Community medicine': 'Cm',
-  Embryology: 'Em',
-  Histology: 'Hi',
-  Pathology: 'Pa',
-  Pharmacology: 'Ph',
-  Physiology: 'Py',
+export const SUBJECT_ICON: Record<string, LucideIcon> = {
+  Anatomy: Bone,
+  Physiology: HeartPulse,
+  Biochemistry: FlaskConical,
+  Pathology: Microscope,
+  Pharmacology: Pill,
+  Histology: Grid3x3,
+  Embryology: Baby,
+  'Community medicine': Users,
 };
+
+export interface SaveState {
+  saved: boolean;
+  onToggle: () => void;
+}
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
@@ -27,14 +45,30 @@ function Shell({ children }: { children: React.ReactNode }) {
   );
 }
 
-function Panel({ big, pill, icon }: { big: React.ReactNode; pill: string; icon: React.ReactNode }) {
+function Panel({ q, pill, center, save }: { q: MCQ; pill: string; center?: React.ReactNode; save?: SaveState }) {
+  const Icon = SUBJECT_ICON[q.subject] ?? Stethoscope;
   return (
-    <div className="relative flex h-[132px] shrink-0 items-center justify-center overflow-hidden rounded-[22px] bg-card-panel">
-      <span className="font-display text-[76px] font-bold leading-none tracking-[-0.05em] text-card-fg">{big}</span>
-      <span className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full bg-card-fg text-card-bg">
-        {icon}
-      </span>
-      <span className="absolute bottom-3 right-3 rounded-full bg-card-fg px-2.5 py-1 text-[10px] font-bold tracking-[0.12em] text-card-bg">
+    <div className="relative flex h-[128px] shrink-0 items-center justify-center overflow-hidden rounded-[22px] bg-card-panel">
+      {center ?? <Icon className="h-16 w-16" strokeWidth={1.4} />}
+      {save && (
+        <button
+          type="button"
+          data-card-action
+          onClick={(e) => {
+            e.stopPropagation();
+            save.onToggle();
+          }}
+          aria-pressed={save.saved}
+          aria-label={save.saved ? 'Saved to Cards' : 'Save to Cards'}
+          className={`absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full ${
+            save.saved ? 'bg-card-fg text-card-bg' : 'border border-card-line bg-card-bg text-card-fg'
+          }`}
+        >
+          {save.saved ? <BookmarkCheck className="h-4 w-4" /> : <Bookmark className="h-4 w-4" />}
+        </button>
+      )}
+      <span className="absolute bottom-3 left-3 text-[10px] font-bold uppercase tracking-[0.12em] text-card-muted">{q.subject}</span>
+      <span className="absolute bottom-3 right-3 rounded-full bg-card-fg px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-card-bg">
         {pill}
       </span>
     </div>
@@ -53,38 +87,40 @@ function Footer({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function CardFront({ q, position }: { q: MCQ; position: number; total?: number }) {
+function questionSize(text: string) {
+  return text.length > 150 ? 'text-[17px]' : text.length > 95 ? 'text-[19px]' : 'text-[23px]';
+}
+
+export function CardFront({ q, position, save }: { q: MCQ; position: number; save?: SaveState }) {
   return (
     <Shell>
-      <Panel big={ABBR[q.subject] ?? q.subject.slice(0, 2)} pill={`Q ${String(position).padStart(2, '0')}`} icon={<ArrowUpRight className="h-4 w-4" />} />
+      <Panel q={q} pill={`Q ${String(position).padStart(2, '0')}`} save={save} />
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2.5 pt-4 pb-2">
-        <Label>{q.subject}</Label>
-        <p
-          className={`mt-2 font-display font-semibold leading-[1.15] tracking-[-0.02em] ${
-            q.statement.length > 150 ? 'text-[17px]' : q.statement.length > 95 ? 'text-[19px]' : 'text-[23px]'
-          }`}
-        >
+        <Label>{q.topic || q.subject}</Label>
+        <p className={`mt-2 font-display font-semibold leading-[1.15] tracking-[-0.02em] ${questionSize(q.statement)}`}>
           {q.statement}
         </p>
-        {q.topic && <p className="mt-2 line-clamp-1 text-sm text-card-muted">{q.topic}</p>}
-        <Footer>Tap to flip</Footer>
+        <Footer>Tap to see answer</Footer>
       </div>
     </Shell>
   );
 }
 
-export function CardBack({ q }: { q: MCQ }) {
+export function CardBack({ q, save }: { q: MCQ; save?: SaveState }) {
   const why = q.explanation?.[q.correct_option];
   return (
     <Shell>
-      <Panel big={q.correct_option.toUpperCase()} pill="ANSWER" icon={<Check className="h-4 w-4" />} />
+      <Panel
+        q={q}
+        pill="Answer"
+        save={save}
+        center={<span className="font-display text-[76px] font-bold leading-none tracking-[-0.05em]">{q.correct_option.toUpperCase()}</span>}
+      />
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2.5 pt-4 pb-2">
-        <Label>Answer · {q.difficulty ? getDifficultyLabel(q.difficulty) : q.subject}</Label>
-        <p className="mt-2 font-display text-[22px] font-bold leading-[1.12] tracking-[-0.025em]">
-          {q.options[q.correct_option]}
-        </p>
+        <Label>Answer{q.difficulty ? ` · ${getDifficultyLabel(q.difficulty)}` : ''}</Label>
+        <p className="mt-2 font-display text-[22px] font-bold leading-[1.12] tracking-[-0.025em]">{q.options[q.correct_option]}</p>
         {why && <p className="mt-2.5 text-[14px] leading-relaxed text-card-muted">{why}</p>}
-        <Footer>← Again · Got it →</Footer>
+        <Footer>Tap to flip back</Footer>
       </div>
     </Shell>
   );

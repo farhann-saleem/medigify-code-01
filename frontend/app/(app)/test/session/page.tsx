@@ -16,6 +16,7 @@ import {
   saveRunningTest,
   scoreTest,
   submitTest,
+  fetchTestResult,
   type RunningTest,
   type TestAnswer,
 } from '@/lib/tests';
@@ -35,7 +36,7 @@ function TestRunner() {
   const [now, setNow] = useState(() => Date.now());
   const [gridOpen, setGridOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [result, setResult] = useState<{ answers: TestAnswer[]; durationSec: number; saved: 'saved' | 'anon' | 'failed' } | null>(null);
+  const [result, setResult] = useState<{ answers: TestAnswer[]; durationSec: number; saved: 'saved' | 'anon' | 'failed'; id: string | null } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const submittedRef = useRef(false);
 
@@ -49,8 +50,12 @@ function TestRunner() {
         return;
       }
       try {
-        const choice = queryToChoice(new URLSearchParams(paramsKey));
-        const questions = await pickPracticeQuestions(choice);
+        const sp = new URLSearchParams(paramsKey);
+        const retakeId = sp.get('retake');
+        // Retake = the exact same questions as an earlier test, fresh timer.
+        const questions = retakeId
+          ? ((await fetchTestResult(retakeId))?.questions ?? [])
+          : await pickPracticeQuestions(queryToChoice(sp));
         if (!alive) return;
         const t: RunningTest = {
           paramsKey,
@@ -98,7 +103,7 @@ function TestRunner() {
     const choice = queryToChoice(new URLSearchParams(paramsKey));
     const id = user ? await submitTest(test, answers, durationSec, { ...choice }) : null;
     clearRunningTest();
-    setResult({ answers, durationSec, saved: !user ? 'anon' : id ? 'saved' : 'failed' });
+    setResult({ answers, durationSec, saved: !user ? 'anon' : id ? 'saved' : 'failed', id });
     setSubmitting(false);
     window.scrollTo({ top: 0 });
   }, [test, user, paramsKey]);
@@ -119,7 +124,7 @@ function TestRunner() {
     );
   }
   if (result && test) {
-    return <TestReview questions={test.questions} answers={result.answers} durationSec={result.durationSec} saved={result.saved} />;
+    return <TestReview questions={test.questions} answers={result.answers} durationSec={result.durationSec} saved={result.saved} resultId={result.id} />;
   }
   if (!test || submitting) {
     return (

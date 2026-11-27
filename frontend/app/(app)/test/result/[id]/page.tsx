@@ -40,6 +40,7 @@ export default function TestResultPage({ params }: { params: Promise<{ id: strin
       answers={data.result.answers}
       durationSec={data.result.duration_seconds}
       saved="saved"
+      resultId={id}
     />
   );
 }

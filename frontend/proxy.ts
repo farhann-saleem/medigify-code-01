@@ -2,7 +2,7 @@ import { type NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 
 // Pages that need a logged-in user.
-const PROTECTED_ROUTES = ['/dashboard', '/profile', '/flashcards', '/test/result'];
+const PROTECTED_ROUTES = ['/dashboard', '/profile', '/flashcards', '/test/result', '/test/history'];
 
 /**
  * Runs ONLY on the paths in `config.matcher` below (protected pages + "/").
@@ -58,5 +58,5 @@ function redirectWithCookies(url: URL, from: NextResponse) {
 }
 
 export const config = {
-  matcher: ['/', '/dashboard/:path*', '/profile/:path*', '/flashcards/:path*', '/test/result/:path*'],
+  matcher: ['/', '/dashboard/:path*', '/profile/:path*', '/flashcards/:path*', '/test/result/:path*', '/test/history'],
 };

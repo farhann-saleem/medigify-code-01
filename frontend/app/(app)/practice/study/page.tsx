@@ -3,29 +3,17 @@
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Check, Eye, RotateCcw } from 'lucide-react';
+import { X } from 'lucide-react';
 import { queryToChoice } from '@/components/quiz/SessionSetup';
-import {
-  BottomBar,
-  Explanation,
-  PrimaryButton,
-  SecondaryButton,
-  SessionHeader,
-} from '@/components/quiz/QuizParts';
-import { pickPracticeQuestions } from '@/lib/questions';
 import OrbitDeck from '@/components/quiz/OrbitDeck';
 import { CardBack, CardFront } from '@/components/quiz/FlashFaces';
-import { addToCards } from '@/lib/cards';
+import { pickPracticeQuestions } from '@/lib/questions';
+import { addToCards, removeCardByQuestion, savedQuestionIds } from '@/lib/cards';
 import { useUser } from '@/hooks/useUser';
 import type { MCQ } from '@/lib/types';
 
-function Loading({ text }: { text: string }) {
-  return (
-    <div className="mx-auto max-w-2xl px-4 py-16 text-center">
-      <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-accent border-t-transparent" />
-      <p className="mt-4 text-text-secondary">{text}</p>
-    </div>
-  );
+function Centered({ children }: { children: React.ReactNode }) {
+  return <div className="mx-auto max-w-2xl px-4 py-16 text-center">{children}</div>;
 }
 
 function StudyDeck() {
@@ -35,126 +23,117 @@ function StudyDeck() {
   const [error, setError] = useState<string | null>(null);
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
-  const [known, setKnown] = useState<string[]>([]);
-  const [again, setAgain] = useState<MCQ[]>([]);
+  const [saved, setSaved] = useState<Set<string>>(() => new Set());
 
   useEffect(() => {
     let alive = true;
-    const c = queryToChoice(new URLSearchParams(sp.toString()));
-    pickPracticeQuestions(c)
-      .then((qs) => alive && setCards(qs))
+    pickPracticeQuestions(queryToChoice(new URLSearchParams(sp.toString())))
+      .then(async (qs) => {
+        if (!alive) return;
+        setCards(qs);
+        setSaved(await savedQuestionIds(qs.map((q) => q.id)));
+      })
       .catch(() => alive && setError('Could not load cards. Check your connection.'));
     return () => {
       alive = false;
     };
   }, [sp]);
 
-  if (error) {
-    return (
-      <div className="mx-auto max-w-2xl px-4 py-16 text-center">
-        <p className="mb-6 font-medium text-text-primary">{error}</p>
-        <Link href="/practice" className="font-semibold text-accent">Back to Practice</Link>
-      </div>
-    );
-  }
-  if (!cards) return <Loading text="Preparing your cards…" />;
-  if (!cards.length) {
-    return (
-      <div className="mx-auto max-w-2xl px-4 py-16 text-center">
-        <p className="mb-6 font-medium text-text-primary">No cards match those filters.</p>
-        <Link href="/practice" className="font-semibold text-accent">Choose again</Link>
-      </div>
-    );
-  }
-
-  const done = index >= cards.length;
-
-  if (done) {
-    return (
-      <div className="mx-auto max-w-2xl px-4 pt-10 pb-32 text-center md:pb-12">
-        <p className="text-sm font-semibold uppercase tracking-wider text-text-secondary">Deck complete</p>
-        <h1 className="mt-2 font-heading text-3xl font-bold text-text-primary">
-          {known.length} / {cards.length} known
-        </h1>
-        <p className="mx-auto mt-3 max-w-sm text-sm text-text-secondary">
-          {again.length
-            ? user
-              ? `${again.length} card${again.length > 1 ? 's' : ''} added to your Cards deck to review later.`
-              : 'Log in to keep the cards you want to review.'
-            : 'You knew every card. Try a quiz or a test next.'}
-        </p>
-        <BottomBar>
-          <SecondaryButton onClick={() => { setIndex(0); setFlipped(false); setKnown([]); setAgain([]); }}>
-            <RotateCcw className="h-4 w-4" /> Again
-          </SecondaryButton>
-          <Link href={again.length && user ? '/flashcards' : '/practice'} className="flex flex-1">
-            <PrimaryButton>{again.length && user ? 'Open Cards' : 'New deck'}</PrimaryButton>
-          </Link>
-        </BottomBar>
-      </div>
-    );
-  }
-
-  const card = cards[index];
-  const next = (knewIt: boolean) => {
-    if (knewIt) setKnown((k) => [...k, card.id]);
-    else {
-      setAgain((a) => [...a, card]);
-      if (user) void addToCards([card], 'wrong');
+  const toggleSave = async (q: MCQ) => {
+    if (!user) return;
+    const isSaved = saved.has(q.id);
+    setSaved((s) => {
+      const n = new Set(s);
+      if (isSaved) n.delete(q.id);
+      else n.add(q.id);
+      return n;
+    });
+    const ok = isSaved ? await removeCardByQuestion(q.id) : await addToCards([q], 'saved');
+    if (!ok) {
+      // undo optimistic change
+      setSaved((s) => {
+        const n = new Set(s);
+        if (isSaved) n.add(q.id);
+        else n.delete(q.id);
+        return n;
+      });
     }
-    setFlipped(false);
-    setIndex((i) => i + 1);
-    window.scrollTo({ top: 0 });
   };
 
-  return (
-    <div className="mx-auto max-w-xl overflow-x-clip px-4 pt-4 pb-32 sm:px-6 md:pb-12">
-      <SessionHeader index={index} total={cards.length} exitHref="/practice" />
+  if (error) {
+    return (
+      <Centered>
+        <p className="mb-6 font-medium text-text-primary">{error}</p>
+        <Link href="/practice" className="font-semibold text-text-primary underline underline-offset-4">Back to Practice</Link>
+      </Centered>
+    );
+  }
+  if (!cards) {
+    return (
+      <Centered>
+        <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-accent border-t-transparent" />
+        <p className="mt-4 text-text-secondary">Preparing your cards…</p>
+      </Centered>
+    );
+  }
+  if (!cards.length) {
+    return (
+      <Centered>
+        <p className="mb-6 font-medium text-text-primary">No cards match those filters.</p>
+        <Link href="/practice" className="font-semibold text-text-primary underline underline-offset-4">Choose again</Link>
+      </Centered>
+    );
+  }
 
-      <div className="pt-2">
-        <OrbitDeck
-          items={cards}
-          index={index}
-          flipped={flipped}
-          onFlip={() => setFlipped(true)}
-          onSwipe={(dir) => next(dir === 'right')}
-          renderFront={(c, i) => <CardFront q={c} position={i + 1} />}
-          renderBack={(c) => <CardBack q={c} />}
-        />
+  const saveFor = (q: MCQ) => (user ? { saved: saved.has(q.id), onToggle: () => void toggleSave(q) } : undefined);
+
+  return (
+    <div className="mx-auto max-w-xl overflow-x-clip px-4 pt-4 pb-10 sm:px-6">
+      <div className="mb-3 flex items-center justify-between">
+        <span className="label-mono tabular">
+          {String(index + 1).padStart(2, '0')} / {String(cards.length).padStart(2, '0')}
+        </span>
+        <Link
+          href="/practice"
+          aria-label="Close deck"
+          className="-mr-2 flex h-10 w-10 items-center justify-center rounded-full text-text-secondary hover:bg-bg-surface-hover hover:text-text-primary"
+        >
+          <X className="h-5 w-5" />
+        </Link>
+      </div>
+      <div className="mb-2 h-[3px] w-full bg-border">
+        <div className="h-[3px] bg-text-primary transition-all duration-300" style={{ width: `${((index + 1) / cards.length) * 100}%` }} />
       </div>
 
-      {flipped && (
-        <details className="mt-5 rounded-2xl border border-border p-4">
-          <summary className="label-mono cursor-pointer">Why the other options are wrong</summary>
-          <div className="mt-3">
-            <Explanation question={card} />
-          </div>
-        </details>
-      )}
+      <OrbitDeck
+        items={cards}
+        index={index}
+        onIndexChange={setIndex}
+        flipped={flipped}
+        onFlippedChange={setFlipped}
+        renderFront={(c, i) => <CardFront q={c} position={i + 1} save={saveFor(c)} />}
+        renderBack={(c) => <CardBack q={c} save={saveFor(c)} />}
+      />
 
-      <BottomBar>
-        {!flipped ? (
-          <PrimaryButton onClick={() => setFlipped(true)}>
-            <Eye className="h-5 w-5" /> Show answer
-          </PrimaryButton>
-        ) : (
-          <>
-            <SecondaryButton onClick={() => next(false)}>
-              <RotateCcw className="h-4 w-4" /> Again
-            </SecondaryButton>
-            <PrimaryButton onClick={() => next(true)}>
-              <Check className="h-5 w-5" /> Got it
-            </PrimaryButton>
-          </>
-        )}
-      </BottomBar>
+      <p className="label-mono -mt-2 text-center">Tap to flip · swipe for more{user ? ' · bookmark to keep' : ''}</p>
+
+      {index === cards.length - 1 && (
+        <div className="mt-6 flex justify-center gap-3">
+          <Link href="/flashcards" className="rounded-full border border-border px-4 py-2 text-sm font-semibold text-text-primary">
+            Open Cards
+          </Link>
+          <Link href="/practice" className="btn-solid rounded-full px-4 py-2 text-sm font-semibold">
+            New deck
+          </Link>
+        </div>
+      )}
     </div>
   );
 }
 
 export default function StudyPage() {
   return (
-    <Suspense fallback={<Loading text="Preparing your cards…" />}>
+    <Suspense fallback={<Centered><p className="text-text-secondary">Preparing your cards…</p></Centered>}>
       <StudyDeck />
     </Suspense>
   );

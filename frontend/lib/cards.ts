@@ -112,3 +112,22 @@ function toIso(d: Date) {
 export function isDue(card: Pick<CardRow, 'next_review_date'>) {
   return !card.next_review_date || card.next_review_date <= todayIso();
 }
+
+/** Remove a question from the deck by question id (used by the bookmark toggle). */
+export async function removeCardByQuestion(questionId: string) {
+  const supabase = createClient();
+  const user = await getSessionUser(supabase);
+  if (!user) return false;
+  const { error } = await supabase.from('flashcards').delete().eq('user_id', user.id).eq('question_id', questionId);
+  return !error;
+}
+
+/** Which of these questions are already in the user's deck. */
+export async function savedQuestionIds(questionIds: string[]): Promise<Set<string>> {
+  if (!questionIds.length) return new Set();
+  const supabase = createClient();
+  const user = await getSessionUser(supabase);
+  if (!user) return new Set();
+  const { data } = await supabase.from('flashcards').select('question_id').eq('user_id', user.id).in('question_id', questionIds);
+  return new Set((data ?? []).map((r) => r.question_id as string));
+}

@@ -1,32 +1,31 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Bookmark, Check, Eye, Layers, RotateCcw, Trash2, XCircle } from 'lucide-react';
+import { Bookmark, Layers, Trash2, XCircle } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useUser } from '@/hooks/useUser';
 import { fetchFlashcardQuestions } from '@/lib/questions';
-import { isDue, removeCard, reviewCard, type CardRow } from '@/lib/cards';
+import { removeCard, type CardRow } from '@/lib/cards';
 import type { MCQ } from '@/lib/types';
 import OrbitDeck from '@/components/quiz/OrbitDeck';
 import { CardBack, CardFront } from '@/components/quiz/FlashFaces';
-import { Explanation, PrimaryButton, SecondaryButton } from '@/components/quiz/QuizParts';
 
 type Filter = 'all' | 'wrong' | 'saved';
 
+/**
+ * Cards = every question the user missed or saved. They stay until the user
+ * deletes them. Tap a card to flip, swipe to browse.
+ */
 export default function CardsPage() {
   const { user, isLoading: userLoading } = useUser();
   const [cards, setCards] = useState<CardRow[] | null>(null);
   const [questions, setQuestions] = useState<Map<string, MCQ>>(() => new Map());
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>('all');
-
-  // Deck = snapshot taken when the page loads (due cards, or everything if none due)
-  const [deck, setDeck] = useState<CardRow[]>([]);
-  const [deckIsDue, setDeckIsDue] = useState(true);
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
-  const [known, setKnown] = useState(0);
+  const deckRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async () => {
     try {
@@ -34,21 +33,12 @@ export default function CardsPage() {
         createClient()
           .from('flashcards')
           .select('id, question_id, subject, topic, source, easiness_factor, interval_days, repetitions, next_review_date, created_at')
-          .order('next_review_date', { ascending: true })
           .order('created_at', { ascending: false }),
         fetchFlashcardQuestions(),
       ]);
       if (res.error) throw res.error;
-      const rows = (res.data ?? []) as CardRow[];
-      const playable = rows.filter((c) => qs.has(c.question_id));
-      const due = playable.filter(isDue);
       setQuestions(qs);
-      setCards(rows);
-      setDeck(due.length ? due : playable);
-      setDeckIsDue(due.length > 0);
-      setIndex(0);
-      setKnown(0);
-      setFlipped(false);
+      setCards((res.data ?? []) as CardRow[]);
     } catch {
       setError('Could not load your cards right now.');
       setCards([]);
@@ -60,19 +50,29 @@ export default function CardsPage() {
     void Promise.resolve().then(load);
   }, [userLoading, user, load]);
 
-  const due = useMemo(() => (cards ?? []).filter(isDue), [cards]);
   const wrongCount = (cards ?? []).filter((c) => c.source === 'wrong').length;
   const savedCount = (cards ?? []).filter((c) => c.source !== 'wrong').length;
-  const shown = (cards ?? []).filter((c) => filter === 'all' || (filter === 'wrong' ? c.source === 'wrong' : c.source !== 'wrong'));
 
-  const answer = async (knewIt: boolean) => {
-    const card = deck[index];
-    if (!card) return;
-    if (knewIt) setKnown((k) => k + 1);
+  // Deck and list show the same cards (current filter), newest first.
+  const shown = useMemo(
+    () =>
+      (cards ?? []).filter(
+        (c) => questions.has(c.question_id) && (filter === 'all' || (filter === 'wrong' ? c.source === 'wrong' : c.source !== 'wrong')),
+      ),
+    [cards, questions, filter],
+  );
+  const safeIndex = Math.min(index, Math.max(0, shown.length - 1));
+
+  const pickFilter = (f: Filter) => {
+    setFilter(f);
+    setIndex(0);
     setFlipped(false);
-    setIndex((i) => i + 1);
-    const { update } = await reviewCard(card, knewIt);
-    setCards((cs) => cs?.map((c) => (c.id === card.id ? { ...c, ...update } : c)) ?? cs);
+  };
+
+  const jumpTo = (i: number) => {
+    setIndex(i);
+    setFlipped(false);
+    deckRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   if (cards === null) {
@@ -82,10 +82,6 @@ export default function CardsPage() {
       </div>
     );
   }
-
-  const current = deck[index];
-  const currentQ = current ? questions.get(current.question_id) : undefined;
-  const finished = deck.length > 0 && index >= deck.length;
 
   return (
     <div className="mx-auto max-w-2xl overflow-x-clip px-4 pt-5 pb-12 sm:px-6">
@@ -100,7 +96,8 @@ export default function CardsPage() {
           <Layers className="mx-auto mb-3 h-8 w-8 text-text-secondary" />
           <p className="display text-3xl text-text-primary">No cards yet</p>
           <p className="mx-auto mt-2 max-w-xs text-sm text-text-secondary">
-            Every question you miss in a quiz or test lands here. You can also tap “Add to Cards” on any question.
+            Every question you miss in a quiz or test lands here, and stays until you delete it. You can also save any
+            question with the bookmark.
           </p>
           <div className="mt-5 flex justify-center gap-3">
             <Link href="/practice" className="rounded-xl border border-border px-4 py-2.5 text-sm font-semibold text-text-primary">Practice</Link>
@@ -109,145 +106,80 @@ export default function CardsPage() {
         </div>
       ) : (
         <>
-          {/* ── Deck ── */}
-          <div className="mb-1 flex items-baseline justify-between">
-            <p className="label-mono">{deckIsDue ? 'Due today' : 'Nothing due · practise all'}</p>
-            <p className="label-mono tabular">
-              {finished ? deck.length : Math.min(index + 1, deck.length)} / {deck.length}
-            </p>
+          {/* Filter (drives deck + list) */}
+          <div ref={deckRef} className="mb-3 flex scroll-mt-20 gap-2" role="tablist">
+            {([
+              ['all', 'All', cards.length],
+              ['wrong', 'Mistakes', wrongCount],
+              ['saved', 'Saved', savedCount],
+            ] as [Filter, string, number][]).map(([id, label, n]) => (
+              <button
+                key={id}
+                role="tab"
+                aria-selected={filter === id}
+                onClick={() => pickFilter(id)}
+                className={`rounded-full border px-3.5 py-1.5 text-sm font-medium ${
+                  filter === id ? 'btn-solid border-transparent' : 'border-border text-text-primary'
+                }`}
+              >
+                {label} <span className="opacity-70">{n}</span>
+              </button>
+            ))}
           </div>
 
-          {finished ? (
-            <div className="my-4 rounded-[30px] border border-border p-8 text-center">
-              <p className="label-mono">Session done</p>
-              <p className="display mt-2 text-5xl text-text-primary">
-                {known}/{deck.length}
-              </p>
-              <p className="mt-2 text-sm text-text-secondary">
-                Cards you knew come back in a few days. The rest come back tomorrow.
-              </p>
-              <button
-                type="button"
-                onClick={() => void load()}
-                className="mt-5 inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm font-semibold text-text-primary"
-              >
-                <RotateCcw className="h-4 w-4" /> Go again
-              </button>
-            </div>
+          {shown.length === 0 ? (
+            <p className="rounded-[28px] border border-border p-8 text-center text-sm text-text-secondary">No cards here yet.</p>
           ) : (
             <>
               <OrbitDeck
-                items={deck}
-                index={index}
+                items={shown}
+                index={safeIndex}
+                onIndexChange={setIndex}
                 flipped={flipped}
-                onFlip={() => setFlipped(true)}
-                onSwipe={(dir) => void answer(dir === 'right')}
-                renderFront={(c, i) => {
-                  const q = questions.get(c.question_id);
-                  return q ? <CardFront q={q} position={i + 1} /> : null;
-                }}
-                renderBack={(c) => {
-                  const q = questions.get(c.question_id);
-                  return q ? <CardBack q={q} /> : null;
-                }}
+                onFlippedChange={setFlipped}
+                renderFront={(c, i) => <CardFront q={questions.get(c.question_id)!} position={i + 1} />}
+                renderBack={(c) => <CardBack q={questions.get(c.question_id)!} />}
               />
-              <div className="mx-auto mt-1 flex max-w-sm gap-3">
-                {!flipped ? (
-                  <PrimaryButton onClick={() => setFlipped(true)}>
-                    <Eye className="h-5 w-5" /> Show answer
-                  </PrimaryButton>
-                ) : (
-                  <>
-                    <SecondaryButton onClick={() => void answer(false)}>
-                      <RotateCcw className="h-4 w-4" /> Again
-                    </SecondaryButton>
-                    <PrimaryButton onClick={() => void answer(true)}>
-                      <Check className="h-5 w-5" /> Got it
-                    </PrimaryButton>
-                  </>
-                )}
-              </div>
-              {flipped && currentQ && (
-                <details className="mx-auto mt-4 max-w-sm rounded-2xl border border-border p-4">
-                  <summary className="label-mono cursor-pointer">Why the other options are wrong</summary>
-                  <div className="mt-3">
-                    <Explanation question={currentQ} />
-                  </div>
-                </details>
-              )}
+              <p className="label-mono -mt-2 text-center tabular">
+                {safeIndex + 1} / {shown.length} · tap to flip · swipe for more
+              </p>
             </>
           )}
 
-          {/* ── Your deck: stats + list ── */}
-          <section className="mt-10">
-            <div className="mb-4 grid grid-cols-3 divide-x divide-border rounded-2xl border border-border">
-              {[
-                ['Due', due.length],
-                ['Mistakes', wrongCount],
-                ['Saved', savedCount],
-              ].map(([label, n]) => (
-                <div key={label as string} className="py-3 text-center">
-                  <p className="display tabular text-[34px] text-text-primary">{n}</p>
-                  <p className="label-mono">{label}</p>
-                </div>
-              ))}
-            </div>
-
-            <div className="mb-2 flex gap-2" role="tablist">
-              {([
-                ['all', 'All', cards.length],
-                ['wrong', 'Mistakes', wrongCount],
-                ['saved', 'Saved', savedCount],
-              ] as [Filter, string, number][]).map(([id, label, n]) => (
-                <button
-                  key={id}
-                  role="tab"
-                  aria-selected={filter === id}
-                  onClick={() => setFilter(id)}
-                  className={`rounded-full border px-3.5 py-1.5 text-sm font-medium ${
-                    filter === id ? 'btn-solid border-transparent' : 'border-border text-text-primary'
-                  }`}
-                >
-                  {label} <span className="opacity-70">{n}</span>
-                </button>
-              ))}
-            </div>
-
-            <ul className="border-t border-border">
-              {shown.map((c) => {
-                const q = questions.get(c.question_id);
-                return (
-                  <li key={c.id} className="flex items-start gap-3 border-b border-border py-4">
-                    {c.source === 'wrong' ? (
-                      <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-error" aria-label="From a mistake" />
-                    ) : (
-                      <Bookmark className="mt-0.5 h-4 w-4 shrink-0 text-text-primary" aria-label="Saved by you" />
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <p className="line-clamp-2 text-[15px] text-text-primary">{q?.statement ?? 'Question unavailable'}</p>
-                      <p className="mt-1 text-xs text-text-secondary">
-                        {c.subject}
-                        {isDue(c) ? ' · due now' : c.next_review_date ? ` · next ${c.next_review_date}` : ''}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      aria-label="Remove card"
-                      onClick={async () => {
-                        if (await removeCard(c.id)) {
-                          setCards((cs) => cs?.filter((x) => x.id !== c.id) ?? cs);
-                          setDeck((d) => d.filter((x) => x.id !== c.id));
-                        }
-                      }}
-                      className="-mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-text-secondary hover:bg-bg-surface-hover hover:text-error"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
+          {/* All cards as a list */}
+          <ul className="mt-8 border-t border-border">
+            {shown.map((c, i) => {
+              const q = questions.get(c.question_id);
+              const current = i === safeIndex;
+              return (
+                <li key={c.id} className={`flex items-start gap-3 border-b border-border py-4 ${current ? 'bg-accent-soft -mx-2 rounded-xl px-2' : ''}`}>
+                  {c.source === 'wrong' ? (
+                    <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-error" aria-label="From a mistake" />
+                  ) : (
+                    <Bookmark className="mt-0.5 h-4 w-4 shrink-0 text-text-primary" aria-label="Saved by you" />
+                  )}
+                  <button type="button" onClick={() => jumpTo(i)} className="min-w-0 flex-1 text-left">
+                    <p className="line-clamp-2 text-[15px] text-text-primary">{q?.statement}</p>
+                    <p className="mt-1 text-xs text-text-secondary">
+                      {c.subject} · {c.source === 'wrong' ? 'missed' : 'saved'}{' '}
+                      {new Date(c.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
+                    </p>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Delete card"
+                    onClick={async () => {
+                      if (!window.confirm('Delete this card from your deck?')) return;
+                      if (await removeCard(c.id)) setCards((cs) => cs?.filter((x) => x.id !== c.id) ?? cs);
+                    }}
+                    className="-mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-text-secondary hover:bg-bg-surface-hover hover:text-error"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
         </>
       )}
     </div>

@@ -3,7 +3,6 @@
 import { createClient, getSessionUser } from '@/lib/supabase/client';
 import { fetchMyStats, streakFromDays, type MyStats } from '@/lib/questions';
 import { fetchRecentTests, type RunningTest, type TestResultRow } from '@/lib/tests';
-import { todayIso } from '@/lib/cards';
 
 export const DAILY_GOAL = 20;
 
@@ -11,7 +10,8 @@ export interface HomeData {
   stats: MyStats | null;
   streak: number;
   answeredToday: number;
-  cardsDue: number;
+  /** total cards in the user's deck (they never expire) */
+  cardsTotal: number;
   lastTest: TestResultRow | null;
 }
 
@@ -31,10 +31,7 @@ export async function fetchHomeData(): Promise<HomeData> {
           .gte('created_at', midnight.toISOString())
       : Promise.resolve({ count: 0 }),
     user
-      ? supabase
-          .from('flashcards')
-          .select('id', { count: 'exact', head: true })
-          .lte('next_review_date', todayIso())
+      ? supabase.from('flashcards').select('id', { count: 'exact', head: true })
       : Promise.resolve({ count: 0 }),
     fetchRecentTests(1),
   ]);
@@ -44,7 +41,7 @@ export async function fetchHomeData(): Promise<HomeData> {
     stats: s,
     streak: s ? streakFromDays(s.active_days ?? []) : 0,
     answeredToday: today.status === 'fulfilled' ? (today.value.count ?? 0) : 0,
-    cardsDue: due.status === 'fulfilled' ? (due.value.count ?? 0) : 0,
+    cardsTotal: due.status === 'fulfilled' ? (due.value.count ?? 0) : 0,
     lastTest: tests.status === 'fulfilled' ? (tests.value[0] ?? null) : null,
   };
 }

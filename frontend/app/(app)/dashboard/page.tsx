@@ -116,16 +116,12 @@ export default function HomePage() {
   const accuracy = total ? Math.round((Number(data?.stats?.correct ?? 0) / total) * 100) : null;
   const today = data?.answeredToday ?? 0;
 
+  const goalLeft = Math.max(0, DAILY_GOAL - today);
   const focus = running
     ? { kicker: 'Unfinished test', title: `${running.answered}/${running.total} answered`, cta: 'Continue test', href: running.url }
-    : data && data.cardsDue > 0
-      ? { kicker: 'Due today', title: `${data.cardsDue} card${data.cardsDue > 1 ? 's' : ''} to review`, cta: 'Review now', href: '/flashcards' }
-      : {
-          kicker: "Today's goal",
-          title: today >= DAILY_GOAL ? 'Goal done today' : `${Math.max(0, DAILY_GOAL - today)} questions to go`,
-          cta: 'Quick quiz',
-          href: QUICK,
-        };
+    : goalLeft > 0 || !data?.cardsTotal
+      ? { kicker: "Today's goal", title: goalLeft > 0 ? `${goalLeft} questions to go` : 'Goal done today', cta: 'Quick quiz', href: QUICK }
+      : { kicker: 'Your cards', title: `Revise ${data.cardsTotal} card${data.cardsTotal > 1 ? 's' : ''}`, cta: 'Open cards', href: '/flashcards' };
 
   return (
     <div className="mx-auto max-w-2xl px-4 pt-6 pb-10 sm:px-6">

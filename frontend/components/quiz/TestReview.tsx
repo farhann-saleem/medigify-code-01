@@ -15,12 +15,15 @@ export default function TestReview({
   answers,
   durationSec,
   saved,
+  resultId,
 }: {
   questions: MCQ[];
   answers: TestAnswer[];
   durationSec: number;
   /** 'saved' | 'anon' (not logged in) | 'failed' (logged in, save error) */
   saved: 'saved' | 'anon' | 'failed';
+  /** saved result id — enables "Retake" (same questions) */
+  resultId?: string | null;
 }) {
   const [filter, setFilter] = useState<Filter>('all');
   const [open, setOpen] = useState<string | null>(null);
@@ -137,7 +140,15 @@ export default function TestReview({
       </ul>
 
       <BottomBar>
-        <Link href="/dashboard" className="flex flex-1"><SecondaryButton>Home</SecondaryButton></Link>
+        {resultId ? (
+          <Link href={`/test/session?retake=${resultId}`} className="flex flex-1">
+            <SecondaryButton>Retake</SecondaryButton>
+          </Link>
+        ) : (
+          <Link href="/dashboard" className="flex flex-1">
+            <SecondaryButton>Home</SecondaryButton>
+          </Link>
+        )}
         <Link href="/test" className="flex flex-1"><PrimaryButton>New test</PrimaryButton></Link>
       </BottomBar>
     </div>
