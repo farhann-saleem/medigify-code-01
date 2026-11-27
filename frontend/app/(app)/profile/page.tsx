@@ -1,19 +1,28 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import {
-  User, LogOut, Loader2, Save, BadgeCheck,
-  CheckCircle2, AlertCircle, Mail, GraduationCap,
-  Zap, Pencil, X
-} from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import Button from '@/components/ui/Button';
-import AppSettingsCard from '@/components/app/AppSettingsCard';
+import { useRouter } from 'next/navigation';
+import {
+  AlertCircle,
+  CheckCircle2,
+  ChevronRight,
+  CreditCard,
+  FileText,
+  Loader2,
+  Lock,
+  LogOut,
+  Mail,
+  Moon,
+  Smartphone,
+  Sun,
+} from 'lucide-react';
 import { createClient, getSessionUser } from '@/lib/supabase/client';
 import { useUserPlan } from '@/hooks/useUserPlan';
-import { getDaysRemaining } from '@/lib/pricing';
+import { useTheme } from '@/hooks/useTheme';
+import { MODULES, MODULE_VALIDITY_DAYS, getDaysRemaining } from '@/lib/pricing';
 import { mapAuthErrorMessage, normalizeText } from '@/lib/auth';
+import { fetchMyStats } from '@/lib/questions';
 
 const ACADEMIC_YEARS = [1, 2, 3, 4, 5];
 
@@ -26,19 +35,81 @@ interface ProfileData {
   academic_year: number | null;
 }
 
+interface StudyNumbers {
+  answered: number;
+  accuracy: number | null;
+  tests: number;
+  cards: number;
+}
+
+/* ── small building blocks ───────────────────────────────────────────── */
+
+function Group({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section className="mt-8">
+      <div className="mb-2.5 flex items-center justify-between px-1">
+        <h2 className="label-mono">{title}</h2>
+        {action}
+      </div>
+      <div className="divide-y divide-border overflow-hidden rounded-[22px] border border-border">{children}</div>
+    </section>
+  );
+}
+
+function Row({ label, value, muted }: { label: string; value: React.ReactNode; muted?: boolean }) {
+  return (
+    <div className="flex min-h-[54px] items-center justify-between gap-4 px-4 py-3">
+      <span className="text-sm text-text-secondary">{label}</span>
+      <span className={`truncate text-right text-[15px] font-medium ${muted ? 'text-text-secondary' : 'text-text-primary'}`}>{value || '—'}</span>
+    </div>
+  );
+}
+
+function LinkRow({
+  href,
+  icon: Icon,
+  label,
+  hint,
+  external,
+}: {
+  href: string;
+  icon: typeof Mail;
+  label: string;
+  hint?: string;
+  external?: boolean;
+}) {
+  const inner = (
+    <>
+      <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-bg-surface">
+        <Icon className="h-4 w-4 text-text-primary" />
+      </span>
+      <span className="flex-1 text-[15px] font-medium text-text-primary">{label}</span>
+      {hint && <span className="text-sm text-text-secondary">{hint}</span>}
+      <ChevronRight className="h-4 w-4 text-text-secondary" />
+    </>
+  );
+  const cls = 'flex min-h-[54px] items-center gap-3 px-4 py-2.5 hover:bg-bg-surface-hover';
+  return external ? (
+    <a href={href} className={cls}>
+      {inner}
+    </a>
+  ) : (
+    <Link href={href} className={cls}>
+      {inner}
+    </Link>
+  );
+}
+
+/* ── page ────────────────────────────────────────────────────────────── */
+
 export default function ProfilePage() {
   const router = useRouter();
-  const { isPro, isPremium, purchasedModules, modulesExpiry, error: planError } = useUserPlan();
+  const { isPro, isPremium, purchasedModules, allPurchasedModules, modulesExpiry, error: planError } = useUserPlan();
+  const { theme, toggleTheme } = useTheme();
 
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [saveSuccess, setSaveSuccess] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [isEditing, setIsEditing] = useState(false);
   const [userEmail, setUserEmail] = useState('');
-
-  // Saved data (shown in view mode)
   const [profile, setProfile] = useState<ProfileData>({
     first_name: '',
     last_name: '',
@@ -47,80 +118,72 @@ export default function ProfilePage() {
     college_id: '',
     academic_year: null,
   });
-
-  // Draft (only written to while editing, reset on cancel)
   const [draft, setDraft] = useState<ProfileData>(profile);
+  const [isEditing, setIsEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveSuccess, setSaveSuccess] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [numbers, setNumbers] = useState<StudyNumbers | null>(null);
 
   useEffect(() => {
-    const fetchProfile = async () => {
-      const isMockMode =
-        process.env.NEXT_PUBLIC_SUPABASE_URL === 'https://mock-project.supabase.co';
-
-      if (isMockMode) {
-        if (!localStorage.getItem('mock_user_id')) { router.push('/login'); return; }
-        const mock: ProfileData = {
-          first_name: 'Demo', last_name: 'User',
-          username: 'demo_user', examining_body_id: 'UHS',
-          college_id: 'King Edward Medical University', academic_year: 3,
-        };
-        setProfile(mock);
-        setDraft(mock);
-        setUserEmail('demo@medigify.com');
-        setLoading(false);
-        return;
-      }
-
+    let alive = true;
+    void (async () => {
       const supabase = createClient();
       const user = await getSessionUser(supabase);
-      if (!user) { router.push('/login'); return; }
-
+      if (!user) {
+        router.push('/login');
+        return;
+      }
       setUserEmail(user.email ?? '');
 
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('first_name, last_name, username, examining_body_id, college_id, academic_year')
-        .eq('id', user.id)
-        .single();
+      const [profileRes, stats, tests, cards] = await Promise.allSettled([
+        supabase
+          .from('profiles')
+          .select('first_name, last_name, username, examining_body_id, college_id, academic_year')
+          .eq('id', user.id)
+          .single(),
+        fetchMyStats(),
+        supabase.from('test_results').select('id', { count: 'exact', head: true }),
+        supabase.from('flashcards').select('id', { count: 'exact', head: true }),
+      ]);
+      if (!alive) return;
 
-      if (error) {
-        setLoadError(mapAuthErrorMessage(error.message));
-        setLoading(false);
-        return;
+      if (profileRes.status === 'fulfilled' && profileRes.value.data) {
+        const d = profileRes.value.data;
+        const p: ProfileData = {
+          first_name: d.first_name ?? '',
+          last_name: d.last_name ?? '',
+          username: d.username ?? '',
+          examining_body_id: d.examining_body_id ?? '',
+          college_id: d.college_id ?? '',
+          academic_year: d.academic_year ?? null,
+        };
+        setProfile(p);
+        setDraft(p);
+      } else {
+        const msg = profileRes.status === 'fulfilled' ? profileRes.value.error?.message : undefined;
+        setLoadError(msg ? mapAuthErrorMessage(msg) : 'We could not load your profile.');
       }
 
-      if (!data) {
-        setLoadError('We could not find your profile record.');
-        setLoading(false);
-        return;
-      }
-
-      const p: ProfileData = {
-        first_name: data.first_name ?? '',
-        last_name: data.last_name ?? '',
-        username: data.username ?? '',
-        examining_body_id: data.examining_body_id ?? '',
-        college_id: data.college_id ?? '',
-        academic_year: data.academic_year ?? null,
-      };
-      setProfile(p);
-      setDraft(p);
-
+      const st = stats.status === 'fulfilled' ? stats.value : null;
+      const total = Number(st?.total ?? 0);
+      setNumbers({
+        answered: Number(st?.unique_attempted ?? 0),
+        accuracy: total ? Math.round((Number(st?.correct ?? 0) / total) * 100) : null,
+        tests: tests.status === 'fulfilled' ? (tests.value.count ?? 0) : 0,
+        cards: cards.status === 'fulfilled' ? (cards.value.count ?? 0) : 0,
+      });
       setLoading(false);
+    })();
+    return () => {
+      alive = false;
     };
-
-    fetchProfile();
   }, [router]);
 
   const startEditing = () => {
-    setDraft({ ...profile });  // reset draft to current saved values
+    setDraft({ ...profile });
     setIsEditing(true);
     setSaveSuccess(false);
-    setSaveError(null);
-  };
-
-  const cancelEditing = () => {
-    setDraft({ ...profile });
-    setIsEditing(false);
     setSaveError(null);
   };
 
@@ -128,350 +191,269 @@ export default function ProfilePage() {
     e.preventDefault();
     setSaving(true);
     setSaveError(null);
-
-    const isMockMode =
-      process.env.NEXT_PUBLIC_SUPABASE_URL === 'https://mock-project.supabase.co';
-
-    if (isMockMode) {
-      await new Promise(r => setTimeout(r, 800));
-      setProfile({ ...draft });
-      setSaveSuccess(true);
-      setIsEditing(false);
-      setSaving(false);
-      setTimeout(() => setSaveSuccess(false), 3000);
-      return;
-    }
-
     try {
       const supabase = createClient();
       const user = await getSessionUser(supabase);
       if (!user) throw new Error('Not logged in');
-
-      const normalizedFirstName = normalizeText(draft.first_name);
-      const normalizedLastName = normalizeText(draft.last_name);
-
+      const first = normalizeText(draft.first_name);
+      const last = normalizeText(draft.last_name);
       const { error } = await supabase
         .from('profiles')
-        .update({
-          first_name: normalizedFirstName,
-          last_name: normalizedLastName,
-          academic_year: draft.academic_year,
-        })
+        .update({ first_name: first, last_name: last, academic_year: draft.academic_year })
         .eq('id', user.id);
-
       if (error) throw error;
-
-      setProfile({
-        ...draft,
-        first_name: normalizedFirstName,
-        last_name: normalizedLastName,
-      });
-      setSaveSuccess(true);
+      setProfile({ ...draft, first_name: first, last_name: last });
       setIsEditing(false);
+      setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 3000);
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Failed to save. Please try again.';
-      setSaveError(mapAuthErrorMessage(message));
+      setSaveError(mapAuthErrorMessage(err instanceof Error ? err.message : 'Failed to save. Please try again.'));
     } finally {
       setSaving(false);
     }
   };
 
   const handleLogout = async () => {
-    const isMockMode =
-      process.env.NEXT_PUBLIC_SUPABASE_URL === 'https://mock-project.supabase.co';
-    if (isMockMode) {
-      localStorage.removeItem('mock_user_id');
-    } else {
-      const supabase = createClient();
-      await supabase.auth.signOut();
-    }
+    await createClient().auth.signOut();
     router.push('/');
   };
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="flex flex-col items-center gap-4">
-          <div className="w-8 h-8 border-2 border-accent border-t-transparent rounded-full animate-spin" />
-          <p className="text-text-secondary text-sm">Loading profile...</p>
-        </div>
+      <div className="mx-auto max-w-2xl px-4 pt-6 sm:px-6">
+        <div className="h-[230px] animate-pulse rounded-[28px] bg-bg-surface" />
+        <div className="mt-8 h-44 animate-pulse rounded-[22px] bg-bg-surface" />
       </div>
     );
   }
 
-  const displayName = [profile.first_name, profile.last_name].filter(Boolean).join(' ') || profile.username || 'User';
-  const initials = profile.first_name && profile.last_name
-    ? `${profile.first_name[0]}${profile.last_name[0]}`.toUpperCase()
-    : (profile.username?.[0] ?? 'U').toUpperCase();
+  const displayName = [profile.first_name, profile.last_name].filter(Boolean).join(' ') || profile.username || 'Student';
+  const initials =
+    profile.first_name && profile.last_name
+      ? `${profile.first_name[0]}${profile.last_name[0]}`.toUpperCase()
+      : (profile.first_name?.[0] ?? profile.username?.[0] ?? 'S').toUpperCase();
+  const planLabel = isPremium ? 'Premium' : isPro ? 'Pro' : 'Free';
+  const expired = allPurchasedModules.filter((m) => !purchasedModules.includes(m));
 
   return (
-    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8 md:py-12">
+    <div className="mx-auto max-w-2xl px-4 pt-5 pb-12 sm:px-6">
+      <h1 className="sr-only">Profile</h1>
 
-      {/* ── Page Header ── */}
-      <div className="flex items-center justify-between mb-8">
-        <div>
-          <h1 className="display text-[56px] text-text-primary md:text-7xl">Profile</h1>
-          <p className="text-text-secondary mt-1 text-sm">Manage your account and preferences.</p>
-        </div>
-        <Button
-          variant="ghost"
-          className="text-error border-error/20 hover:bg-error/10 hover:border-error/40 text-sm"
-          onClick={handleLogout}
-        >
-          <LogOut className="w-4 h-4 mr-2" />
-          Log out
-        </Button>
-      </div>
+      {loadError && (
+        <p role="alert" className="mb-4 flex items-start gap-2 rounded-xl border border-error/30 bg-error/10 px-4 py-3 text-sm text-error">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /> {loadError}
+        </p>
+      )}
 
-      <div className="space-y-5">
-        {(loadError || planError) && (
-          <div className="rounded-lg border border-error/20 bg-error/10 p-4 text-sm text-error flex items-start gap-3">
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-            <div>
-              {loadError && <p>{loadError}</p>}
-              {planError && <p>{planError}</p>}
-            </div>
-          </div>
-        )}
-
-        {/* ── Avatar Card ── */}
-        <div className="bg-bg-surface border border-border rounded-xl p-6 flex items-center gap-5">
-          <div className="w-16 h-16 rounded-full bg-accent/15 border-2 border-accent/30 flex items-center justify-center text-accent text-2xl font-heading font-bold shrink-0">
+      {/* ── Identity card ── */}
+      <section className="rounded-[28px] border border-border bg-bg-surface p-5">
+        <div className="flex items-center gap-4">
+          <span className="btn-solid flex h-16 w-16 shrink-0 items-center justify-center rounded-full font-display text-2xl font-bold">
             {initials}
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="font-heading font-bold text-text-primary text-lg truncate">{displayName}</p>
-            <p className="text-text-secondary text-sm truncate flex items-center gap-1.5 mt-0.5">
-              <Mail className="w-3.5 h-3.5 shrink-0" />
-              {userEmail}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="display truncate text-[28px] text-text-primary">{displayName}</p>
+            <p className="truncate text-sm text-text-secondary">
+              {profile.username ? `@${profile.username}` : userEmail}
             </p>
           </div>
-          <div className="shrink-0">
-            {isPro ? (
-              <span className="flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full bg-accent/10 text-accent border border-accent/25">
-                <Zap className="w-3.5 h-3.5" /> {isPremium ? 'PREMIUM' : 'PRO'}
-              </span>
-            ) : (
-              <Link href="/pricing">
-                <span className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-bg-primary text-text-secondary border border-border hover:border-accent/40 hover:text-accent transition-colors cursor-pointer">
-                  <Zap className="w-3.5 h-3.5" /> Upgrade
-                </span>
-              </Link>
-            )}
-          </div>
+          <span className={`label-mono rounded-full px-2.5 py-1 ${isPro ? 'btn-solid !text-on-accent' : 'border border-border'}`}>
+            {planLabel}
+          </span>
         </div>
 
-        {/* ── Personal Details ── */}
-        <section className="bg-bg-surface border border-border rounded-xl overflow-hidden">
-          {/* Section header */}
-          <div className="flex items-center justify-between px-6 py-4 border-b border-border">
-            <h2 className="font-heading text-base font-semibold text-text-primary flex items-center gap-2">
-              <User className="w-4 h-4 text-accent" />
-              Personal Details
-            </h2>
-            {!isEditing ? (
-              <button
-                onClick={startEditing}
-                className="flex items-center gap-1.5 text-sm text-text-secondary hover:text-accent transition-colors cursor-pointer"
-              >
-                <Pencil className="w-3.5 h-3.5" />
+        <div className="mt-5 grid grid-cols-4 divide-x divide-border border-t border-border pt-4">
+          {[
+            ['Answered', numbers?.answered ?? 0],
+            ['Accuracy', numbers?.accuracy === null || numbers?.accuracy === undefined ? '–' : `${numbers.accuracy}%`],
+            ['Tests', numbers?.tests ?? 0],
+            ['Cards', numbers?.cards ?? 0],
+          ].map(([label, v]) => (
+            <div key={label as string} className="px-1 text-center">
+              <p className="display tabular text-[24px] text-text-primary">{v}</p>
+              <p className="label-mono mt-0.5 !text-[9.5px]">{label}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {saveSuccess && (
+        <p className="mt-4 flex items-center gap-2 rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-sm text-success">
+          <CheckCircle2 className="h-4 w-4" /> Profile saved
+        </p>
+      )}
+
+      {/* ── Personal ── */}
+      <form onSubmit={handleSave}>
+        <Group
+          title="Personal"
+          action={
+            !isEditing ? (
+              <button type="button" onClick={startEditing} className="label-mono rounded-full border border-border px-2.5 py-1 hover:!text-text-primary">
                 Edit
               </button>
-            ) : (
-              <button
-                onClick={cancelEditing}
-                className="flex items-center gap-1.5 text-sm text-text-secondary hover:text-error transition-colors cursor-pointer"
-              >
-                <X className="w-3.5 h-3.5" />
-                Cancel
-              </button>
-            )}
-          </div>
-
-          {/* Success toast */}
-          {saveSuccess && (
-            <div className="mx-6 mt-4 flex items-center gap-3 rounded-lg bg-success/10 border border-success/20 p-3 text-sm text-success">
-              <CheckCircle2 className="w-4 h-4 shrink-0" />
-              Changes saved successfully!
-            </div>
-          )}
-          {saveError && (
-            <div className="mx-6 mt-4 flex items-center gap-3 rounded-lg bg-error/10 border border-error/20 p-3 text-sm text-error">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              {saveError}
-            </div>
-          )}
-
-          {/* VIEW MODE */}
-          {!isEditing && (
-            <div className="divide-y divide-border">
-              {[
-                { label: 'First name', value: profile.first_name || '—' },
-                { label: 'Last name', value: profile.last_name || '—' },
-                { label: 'Username', value: profile.username || '—' },
-                { label: 'Academic Year', value: profile.academic_year ? `Year ${profile.academic_year}` : '—' },
-              ].map(row => (
-                <div key={row.label} className="flex items-center justify-between px-6 py-4">
-                  <span className="text-sm text-text-secondary w-40 shrink-0">{row.label}</span>
-                  <span className="text-sm font-medium text-text-primary flex-1 text-right">{row.value}</span>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* EDIT MODE */}
-          {isEditing && (
-            <form onSubmit={handleSave} className="p-6 space-y-5">
-              <div className="flex gap-4">
-                <div className="flex-1">
-                  <label className="block text-sm font-medium text-text-primary mb-1.5">First name</label>
-                  <input
-                    type="text"
-                    required
-                    value={draft.first_name}
-                    onChange={e => setDraft(d => ({ ...d, first_name: e.target.value }))}
-                    className="block w-full rounded-lg border-0 py-2.5 px-3 bg-bg-primary text-text-primary shadow-sm ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-accent sm:text-sm"
-                    placeholder="First name"
-                  />
-                </div>
-                <div className="flex-1">
-                  <label className="block text-sm font-medium text-text-primary mb-1.5">Last name</label>
-                  <input
-                    type="text"
-                    required
-                    value={draft.last_name}
-                    onChange={e => setDraft(d => ({ ...d, last_name: e.target.value }))}
-                    className="block w-full rounded-lg border-0 py-2.5 px-3 bg-bg-primary text-text-primary shadow-sm ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-accent sm:text-sm"
-                    placeholder="Last name"
-                  />
-                </div>
-              </div>
-
-              {/* Username (always read-only) */}
-              <div>
-                <label className="block text-sm font-medium text-text-primary mb-1.5">Username</label>
+            ) : null
+          }
+        >
+          {isEditing ? (
+            <>
+              <label className="flex min-h-[54px] items-center justify-between gap-4 px-4 py-2">
+                <span className="text-sm text-text-secondary">First name</span>
                 <input
-                  type="text"
-                  disabled
-                  value={profile.username}
-                  className="block w-full rounded-lg border-0 py-2.5 px-3 bg-bg-primary/40 text-text-secondary ring-1 ring-inset ring-border cursor-not-allowed sm:text-sm"
+                  value={draft.first_name}
+                  onChange={(e) => setDraft({ ...draft, first_name: e.target.value })}
+                  className="w-1/2 rounded-lg border border-border bg-bg-primary px-3 py-2 text-right text-[15px] text-text-primary outline-none focus:border-text-primary"
+                  autoComplete="given-name"
                 />
-                <p className="mt-1 text-xs text-text-secondary">Usernames cannot be changed after registration.</p>
-              </div>
-
-              {/* Academic year */}
-              <div>
-                <label className="block text-sm font-medium text-text-primary mb-1.5 flex items-center gap-1.5">
-                  <GraduationCap className="w-4 h-4 text-text-secondary" />
-                  Current Academic Year
-                </label>
-                <select
-                  value={draft.academic_year ?? ''}
-                  onChange={e => setDraft(d => ({
-                    ...d,
-                    academic_year: e.target.value ? Number(e.target.value) : null,
-                  }))}
-                  className="block w-full rounded-lg border-0 py-2.5 px-3 bg-bg-primary text-text-primary shadow-sm ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-accent sm:text-sm appearance-none"
-                >
-                  <option value="" disabled>Select year</option>
-                  {ACADEMIC_YEARS.map(y => (
-                    <option key={y} value={y}>Year {y}</option>
+              </label>
+              <label className="flex min-h-[54px] items-center justify-between gap-4 px-4 py-2">
+                <span className="text-sm text-text-secondary">Last name</span>
+                <input
+                  value={draft.last_name}
+                  onChange={(e) => setDraft({ ...draft, last_name: e.target.value })}
+                  className="w-1/2 rounded-lg border border-border bg-bg-primary px-3 py-2 text-right text-[15px] text-text-primary outline-none focus:border-text-primary"
+                  autoComplete="family-name"
+                />
+              </label>
+              <Row label="Username" value={profile.username ? `@${profile.username}` : ''} muted />
+              <div className="px-4 py-3">
+                <p className="mb-2 text-sm text-text-secondary">Academic year</p>
+                <div role="radiogroup" aria-label="Academic year" className="flex rounded-2xl border border-border p-1">
+                  {ACADEMIC_YEARS.map((y) => (
+                    <button
+                      key={y}
+                      type="button"
+                      role="radio"
+                      aria-checked={draft.academic_year === y}
+                      onClick={() => setDraft({ ...draft, academic_year: y })}
+                      className={`h-10 flex-1 rounded-xl text-sm font-semibold ${draft.academic_year === y ? 'btn-solid' : 'text-text-primary'}`}
+                    >
+                      {y}
+                    </button>
                   ))}
-                </select>
+                </div>
               </div>
-
-              <div className="flex justify-end pt-1">
-                <Button type="submit" variant="filled" disabled={saving} className="min-w-[140px] justify-center">
-                  {saving ? (
-                    <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Saving...</>
-                  ) : (
-                    <><Save className="w-4 h-4 mr-2" />Save Changes</>
-                  )}
-                </Button>
+              <div className="flex gap-2 px-4 py-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDraft({ ...profile });
+                    setIsEditing(false);
+                    setSaveError(null);
+                  }}
+                  className="h-11 flex-1 rounded-xl border border-border text-sm font-semibold text-text-primary"
+                >
+                  Cancel
+                </button>
+                <button type="submit" disabled={saving} className="btn-solid flex h-11 flex-1 items-center justify-center gap-2 rounded-xl text-sm font-semibold disabled:opacity-50">
+                  {saving && <Loader2 className="h-4 w-4 animate-spin" />} Save
+                </button>
               </div>
-            </form>
+              {saveError && <p className="px-4 pb-3 text-sm text-error">{saveError}</p>}
+            </>
+          ) : (
+            <>
+              <Row label="Name" value={displayName} />
+              <Row label="Username" value={profile.username ? `@${profile.username}` : ''} />
+              <Row label="Email" value={userEmail} />
+              <Row label="Academic year" value={profile.academic_year ? `Year ${profile.academic_year}` : ''} />
+            </>
           )}
-        </section>
+        </Group>
+      </form>
 
-        {/* ── Academic Record (always read-only) ── */}
-        <section className="bg-bg-surface border border-border rounded-xl overflow-hidden">
-          <div className="px-6 py-4 border-b border-border">
-            <h2 className="font-heading text-base font-semibold text-text-primary flex items-center gap-2">
-              <BadgeCheck className="w-4 h-4 text-accent" />
-              Academic Record
-            </h2>
-          </div>
-          <div className="divide-y divide-border">
-            {[
-              { label: 'Examining Body', value: profile.examining_body_id || '—' },
-              { label: 'College / Institute', value: profile.college_id || '—' },
-            ].map(row => (
-              <div key={row.label} className="flex items-center justify-between px-6 py-4">
-                <span className="text-sm text-text-secondary w-40 shrink-0">{row.label}</span>
-                <span className="text-sm font-medium text-text-primary flex-1 text-right">{row.value}</span>
+      {/* ── Academic ── */}
+      <Group title="Academic">
+        <Row label="Examining body" value={profile.examining_body_id} />
+        <Row label="College" value={profile.college_id} />
+      </Group>
+
+      {/* ── Plan ── */}
+      <Group
+        title="Your plan"
+        action={
+          !isPremium ? (
+            <Link href="/pricing" className="label-mono rounded-full btn-solid px-2.5 py-1 !text-on-accent">
+              {isPro ? 'Get more' : 'Upgrade'}
+            </Link>
+          ) : null
+        }
+      >
+        {planError && <p className="px-4 py-3 text-sm text-error">{planError}</p>}
+        {MODULES.map((m) => {
+          const owned = purchasedModules.includes(m.id);
+          const wasOwned = expired.includes(m.id);
+          const exp = modulesExpiry[m.id];
+          const days = exp ? getDaysRemaining(exp) : null;
+          const pct = days !== null ? Math.max(0, Math.min(100, (days / MODULE_VALIDITY_DAYS) * 100)) : 0;
+          return (
+            <div key={m.id} className="px-4 py-3">
+              <div className="flex items-center justify-between gap-3">
+                <span className={`text-[15px] font-medium ${owned ? 'text-text-primary' : 'text-text-secondary'}`}>{m.label}</span>
+                {owned ? (
+                  <span className={`text-sm tabular-nums ${days !== null && days <= 30 ? 'text-warning' : 'text-text-secondary'}`}>
+                    {days !== null ? `${days} days left` : 'Owned'}
+                  </span>
+                ) : wasOwned ? (
+                  <Link href="/pricing" className="text-sm font-semibold text-error">Expired · renew</Link>
+                ) : (
+                  <span className="flex items-center gap-1 text-sm text-text-secondary">
+                    <Lock className="h-3.5 w-3.5" /> Locked
+                  </span>
+                )}
               </div>
+              {owned && days !== null && (
+                <div className="mt-2 h-1 rounded-full bg-border">
+                  <div className="h-1 rounded-full bg-text-primary" style={{ width: `${pct}%` }} />
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </Group>
+
+      {/* ── App ── */}
+      <Group title="App">
+        <div className="flex min-h-[54px] items-center gap-3 px-4 py-2.5">
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-bg-surface">
+            {theme === 'dark' ? <Moon className="h-4 w-4 text-text-primary" /> : <Sun className="h-4 w-4 text-text-primary" />}
+          </span>
+          <span className="flex-1 text-[15px] font-medium text-text-primary">Appearance</span>
+          <div role="radiogroup" aria-label="Appearance" className="flex rounded-full border border-border p-0.5">
+            {(['light', 'dark'] as const).map((t) => (
+              <button
+                key={t}
+                type="button"
+                role="radio"
+                aria-checked={theme === t}
+                onClick={() => theme !== t && toggleTheme()}
+                className={`rounded-full px-3 py-1 text-xs font-semibold capitalize ${theme === t ? 'btn-solid' : 'text-text-secondary'}`}
+              >
+                {t}
+              </button>
             ))}
           </div>
-          <p className="px-6 pb-4 mt-2 text-xs text-text-secondary">
-            To update these,{' '}
-            <a href="mailto:medigifyglobal@gmail.com" className="text-text-primary underline underline-offset-4">contact support</a>.
-          </p>
-        </section>
+        </div>
+        <LinkRow href="/pwa-guide" icon={Smartphone} label="Install app on your phone" />
+        <LinkRow href="/pricing" icon={CreditCard} label="Plans & pricing" />
+      </Group>
 
-        {/* ── Subscription ── */}
-        <section className={`rounded-xl p-6 border ${isPro ? 'bg-accent/5 border-accent/20' : purchasedModules.length > 0 ? 'bg-accent/5 border-accent/20' : 'bg-bg-surface border-border'}`}>
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="font-heading text-base font-semibold text-text-primary flex items-center gap-2">
-                <Zap className={`w-4 h-4 ${isPro || purchasedModules.length > 0 ? 'text-accent' : 'text-text-secondary'}`} />
-                {isPremium ? 'Premium — All Modules Unlocked' : isPro ? `Pro — ${purchasedModules.length}/5 Modules` : 'Free Plan'}
-              </h2>
-              <p className="text-sm text-text-secondary mt-0.5">
-                {isPremium
-                  ? 'Unlimited MCQs across all subjects.'
-                  : isPro
-                  ? 'Unlimited MCQs in your purchased modules.'
-                  : '5 MCQs per subject per session.'}
-              </p>
-            </div>
-            {!isPremium && (
-              <Link href="/pricing">
-                <Button variant="filled" size="sm">
-                  {isPro ? 'Get More Modules' : 'Unlock Modules'}
-                </Button>
-              </Link>
-            )}
-          </div>
-          {purchasedModules.length > 0 && (
-            <div className="mt-4 pt-4 border-t border-border/50">
-              <p className="text-xs font-medium text-text-secondary uppercase tracking-wider mb-2">Owned Modules</p>
-              <div className="flex flex-wrap gap-2">
-                {purchasedModules.map((mod) => {
-                  const expiryDate = modulesExpiry[mod];
-                  const daysLeft = expiryDate ? getDaysRemaining(expiryDate) : null;
-                  return (
-                    <span
-                      key={mod}
-                      className="text-xs font-medium px-2.5 py-1 rounded-full bg-accent/10 text-accent border border-accent/20"
-                    >
-                      {mod.replace(' Module', '')}
-                      {daysLeft !== null && (
-                        <span className={`ml-1.5 ${daysLeft <= 30 ? 'text-warning' : 'text-text-secondary'}`}>
-                          ({daysLeft}d)
-                        </span>
-                      )}
-                    </span>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </section>
+      {/* ── Support ── */}
+      <Group title="Support">
+        <LinkRow href="mailto:medigifyglobal@gmail.com" icon={Mail} label="Contact support" external />
+        <LinkRow href="/terms" icon={FileText} label="Terms & conditions" />
+        <LinkRow href="/privacy" icon={FileText} label="Privacy policy" />
+        <LinkRow href="/return-refund-policy" icon={FileText} label="Refund policy" />
+      </Group>
 
-        <AppSettingsCard />
-
-      </div>
+      <button
+        type="button"
+        onClick={handleLogout}
+        className="mt-8 flex h-[54px] w-full items-center justify-center gap-2 rounded-[22px] border border-border text-[15px] font-semibold text-error hover:bg-bg-surface-hover"
+      >
+        <LogOut className="h-4 w-4" /> Log out
+      </button>
+      <p className="label-mono mt-4 text-center opacity-60">Medigify · {userEmail}</p>
     </div>
   );
 }
