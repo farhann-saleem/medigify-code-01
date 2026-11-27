@@ -143,6 +143,23 @@ function Rise({ children, delay = 0, className = '' }: { children: React.ReactNo
   );
 }
 
+/** Kinetic text: each word rises into place, one after another (CSS only). */
+function Kinetic({ text, delay = 0, step = 90 }: { text: string; delay?: number; step?: number }) {
+  const words = text.split(' ');
+  return (
+    <>
+      {words.map((w, i) => (
+        <span key={i}>
+          <span className="kinetic-word">
+            <span style={{ animationDelay: `${delay + i * step}ms` }}>{w}</span>
+          </span>
+          {i < words.length - 1 ? ' ' : ''}
+        </span>
+      ))}
+    </>
+  );
+}
+
 /** Above-the-fold entrance (CSS only, always plays). */
 function Enter({ children, delay = 0 }: { children: React.ReactNode; delay?: number }) {
   return (
@@ -155,8 +172,8 @@ function Enter({ children, delay = 0 }: { children: React.ReactNode; delay?: num
 /* ── Hero ───────────────────────────────────────────────────────────── */
 
 /**
- * Hero card loop: the front card swings gently, then swipes out to the left
- * while the next card slides in from the right — endlessly.
+ * Hero card loop: the front card swipes out to the left while the next card
+ * slides in from the right — quick and endless.
  * Slots: -2 gone left · -1 left · 0 front · 1 right · 2 waiting (hidden).
  */
 const SLOT: Record<number, { t: string; o: number; z: number }> = {
@@ -174,7 +191,7 @@ function HeroDeck() {
 
   useEffect(() => {
     if (reduced) return;
-    const t = window.setInterval(() => setFront((f) => (f + 1) % n), 2800);
+    const t = window.setInterval(() => setFront((f) => (f + 1) % n), 1900);
     return () => window.clearInterval(t);
   }, [reduced, n]);
 
@@ -190,12 +207,10 @@ function HeroDeck() {
         return (
           <div
             key={q.id}
-            className={`absolute left-1/2 top-4 h-[360px] w-[min(68vw,280px)] ${wrapping ? '' : 'transition-[transform,opacity] duration-[900ms] ease-[cubic-bezier(.65,0,.35,1)]'}`}
+            className={`absolute left-1/2 top-4 h-[360px] w-[min(68vw,280px)] ${wrapping ? '' : 'transition-[transform,opacity] duration-[520ms] ease-[cubic-bezier(.7,0,.25,1)]'}`}
             style={{ transform: slot.t, opacity: slot.o, zIndex: slot.z }}
           >
-            <div className={`h-full ${o === 0 && !reduced ? 'swing' : ''}`}>
-              <CardFront q={q} position={i + 1} />
-            </div>
+            <CardFront q={q} position={i + 1} />
           </div>
         );
       })}
@@ -211,13 +226,15 @@ export function Hero() {
           <Enter>
             <p className="label-mono">For Pakistani medical students</p>
           </Enter>
-          <Enter delay={80}>
-            <h1 id="hero-heading" className="display mt-4 text-[42px] leading-[1.02] text-text-primary [text-wrap:balance] sm:text-[60px] md:text-[70px]">
-              Ace Your Medical Exams,
+          <h1 id="hero-heading" aria-label="Ace Your Medical Exams, One Question at a Time" className="display mt-4 text-[42px] leading-[1.04] text-text-primary [text-wrap:balance] sm:text-[60px] md:text-[70px]">
+            <span aria-hidden>
+              <Kinetic text="Ace Your Medical Exams," delay={120} />
               <br />
-              <span className="text-text-secondary [text-wrap:balance]">One Question at a Time</span>
-            </h1>
-          </Enter>
+              <span className="text-text-secondary">
+                <Kinetic text="One Question at a Time" delay={520} step={110} />
+              </span>
+            </span>
+          </h1>
           <Enter delay={160}>
             <p className="mt-5 max-w-md text-[17px] leading-relaxed text-text-secondary">
               Pakistan&apos;s smartest question bank, past papers, spaced-repetition flashcards, and high-yield mock tests —
@@ -294,15 +311,10 @@ const WHEEL_FULL: SubjectDatum[] = [
   { subject: 'Community medicine', accuracy: null, answered: 0, available: 22 },
 ];
 
-function CardsPreview({ active }: { active: boolean }) {
-  const [grown, setGrown] = useState(false);
-  useEffect(() => {
-    if (active) void Promise.resolve().then(() => setGrown(true));
-  }, [active]);
-  const data = grown ? WHEEL_FULL : WHEEL_FULL.map((d) => ({ ...d, accuracy: d.accuracy === null ? null : 4 }));
+function CardsPreview() {
   return (
     <div className="rounded-[28px] border border-border bg-bg-surface p-4">
-      <SubjectWheel data={data} overall={grown ? 67 : null} />
+      <SubjectWheel data={WHEEL_FULL} overall={67} animateIn />
     </div>
   );
 }
@@ -343,22 +355,26 @@ function Facts({ items }: { items: string[] }) {
   );
 }
 
-/* Desktop: steps with a progress rail on the left, the subject wheel pinned on the right. */
-function StepsWithRail() {
+/** Tracks how far the user has scrolled through a list of steps. */
+function useStepScroll(count: number) {
   const [active, setActive] = useState(0);
+  const [reached, setReached] = useState(-1);
   const [progress, setProgress] = useState(0);
-  const stepEls = useRef<(HTMLDivElement | null)[]>([]);
-  const listRef = useRef<HTMLDivElement>(null);
+  const stepEls = useRef<(HTMLDivElement | HTMLLIElement | null)[]>([]);
+  const listRef = useRef<HTMLDivElement | HTMLOListElement>(null);
 
   useEffect(() => {
-    // Only 3 elements to measure, so measuring on every scroll event is cheap.
+    // Only a few elements to measure, so measuring on every scroll event is cheap.
     const update = () => {
-      const mid = window.innerHeight / 2;
+      const mid = window.innerHeight * 0.55;
       let best = 0;
       let bestD = Infinity;
+      let last = -1;
       stepEls.current.forEach((el, i) => {
         if (!el) return;
         const r = el.getBoundingClientRect();
+        const c = r.top + Math.min(r.height / 2, 60);
+        if (c < mid) last = i;
         const d = Math.abs(r.top + r.height / 2 - mid);
         if (d < bestD) {
           bestD = d;
@@ -366,6 +382,7 @@ function StepsWithRail() {
         }
       });
       setActive(best);
+      setReached(last);
       const list = listRef.current?.getBoundingClientRect();
       if (list) setProgress(Math.max(0, Math.min(1, (mid - list.top) / list.height)));
     };
@@ -376,12 +393,35 @@ function StepsWithRail() {
       window.removeEventListener('scroll', update);
       window.removeEventListener('resize', update);
     };
-  }, []);
+  }, [count]);
 
+  return { active, reached, progress, stepEls, listRef };
+}
+
+/** Numbered dot on the rail: fills + pops when reached, pulses while current. */
+function StepDot({ n, reached, current, className = '' }: { n: string; reached: boolean; current: boolean; className?: string }) {
   return (
-    <div ref={listRef} className="relative pl-8">
-      <span aria-hidden className="absolute left-0 top-0 h-full w-[2px] bg-border" />
-      <span aria-hidden className="absolute left-0 top-0 w-[2px] bg-text-primary transition-[height] duration-150" style={{ height: `${progress * 100}%` }} />
+    <span aria-hidden className={`absolute flex items-center justify-center ${className}`}>
+      {current && <span className="step-ring absolute inset-0 rounded-full bg-text-primary" />}
+      <span
+        key={reached ? 'on' : 'off'}
+        className={`relative flex h-9 w-9 items-center justify-center rounded-full border-2 font-mono text-[11px] font-medium transition-colors duration-300 ${
+          reached ? 'step-pop border-text-primary bg-text-primary text-bg-primary' : 'border-border bg-bg-primary text-text-secondary'
+        }`}
+      >
+        {n}
+      </span>
+    </span>
+  );
+}
+
+/* Desktop: steps with a progress rail on the left, the subject wheel pinned on the right. */
+function StepsWithRail() {
+  const { active, reached, progress, stepEls, listRef } = useStepScroll(STEPS.length);
+  return (
+    <div ref={listRef as React.RefObject<HTMLDivElement>} className="relative pl-14">
+      <span aria-hidden className="absolute left-[17px] top-0 h-full w-[2px] bg-border" />
+      <span aria-hidden className="absolute left-[17px] top-0 w-[2px] bg-text-primary transition-[height] duration-150" style={{ height: `${progress * 100}%` }} />
       {STEPS.map((st, i) => (
         <div
           key={st.n}
@@ -390,14 +430,9 @@ function StepsWithRail() {
           }}
           className="relative flex min-h-[44vh] items-center"
         >
-          <span
-            aria-hidden
-            className={`absolute -left-[39px] top-1/2 h-5 w-5 -translate-y-1/2 rounded-full border-2 transition-colors ${
-              i <= active ? 'border-text-primary bg-text-primary' : 'border-border bg-bg-primary'
-            }`}
-          />
+          <StepDot n={st.n} reached={i <= reached} current={i === active} className="-left-14 top-1/2 h-9 w-9 -translate-y-1/2" />
           <div className={`transition-opacity duration-300 ${i === active ? 'opacity-100' : 'opacity-45'}`}>
-            <p className="label-mono">{st.n} · {st.tab}</p>
+            <p className="label-mono">{st.tab}</p>
             <h3 className="display mt-2 text-[44px] leading-[1.02] text-text-primary">{st.title}</h3>
             <p className="mt-3 max-w-md text-[17px] leading-relaxed text-text-secondary">{st.text}</p>
             <Facts items={st.facts} />
@@ -410,21 +445,24 @@ function StepsWithRail() {
 
 /* Phone: compact numbered steps (no scroll story), then the wheel once. */
 function StepsCompact() {
+  const { active, reached, progress, stepEls, listRef } = useStepScroll(STEPS.length);
   return (
-    <ol className="mt-8 space-y-6">
-      {STEPS.map((st) => (
-        <li key={st.n}>
-          <Rise>
-            <div className="flex gap-4">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border font-mono text-xs text-text-primary">
-                {st.n}
-              </span>
-              <div>
-                <h3 className="display text-[26px] leading-[1.05] text-text-primary">{st.title}</h3>
-                <p className="mt-1.5 text-[15px] leading-relaxed text-text-secondary">{st.text}</p>
-              </div>
-            </div>
-          </Rise>
+    <ol ref={listRef as React.RefObject<HTMLOListElement>} className="relative mt-8 space-y-8 pl-14">
+      <span aria-hidden className="absolute left-[17px] top-2 bottom-2 w-[2px] bg-border" />
+      <span aria-hidden className="absolute left-[17px] top-2 w-[2px] bg-text-primary transition-[height] duration-150" style={{ height: `calc(${progress * 100}% - 16px)` }} />
+      {STEPS.map((st, i) => (
+        <li
+          key={st.n}
+          ref={(el) => {
+            stepEls.current[i] = el;
+          }}
+          className="relative"
+        >
+          <StepDot n={st.n} reached={i <= reached} current={i === active && i <= reached} className="-left-14 top-0 h-9 w-9" />
+          <h3 className={`display text-[26px] leading-[1.05] transition-colors duration-300 ${i <= reached ? 'text-text-primary' : 'text-text-secondary'}`}>
+            {st.title}
+          </h3>
+          <p className="mt-1.5 text-[15px] leading-relaxed text-text-secondary">{st.text}</p>
         </li>
       ))}
     </ol>
@@ -432,7 +470,6 @@ function StepsCompact() {
 }
 
 export function HowItWorks() {
-  const { ref, on } = useOnScreen<HTMLDivElement>(0.25);
   return (
     <section id="how-it-works" aria-labelledby="how-heading" className="mx-auto max-w-6xl scroll-mt-16 px-4 pt-16 pb-4 sm:px-6 md:pt-24">
       <Rise>
@@ -447,8 +484,8 @@ export function HowItWorks() {
 
       <div className="md:hidden">
         <StepsCompact />
-        <div ref={ref} className="mt-8">
-          <CardsPreview active={on} />
+        <div className="mt-8">
+          <CardsPreview />
         </div>
       </div>
 
@@ -457,7 +494,7 @@ export function HowItWorks() {
         <div>
           <div className="sticky top-24 flex min-h-[calc(100vh-8rem)] items-center">
             <div className="w-full">
-              <CardsPreview active />
+              <CardsPreview />
             </div>
           </div>
         </div>

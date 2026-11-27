@@ -401,10 +401,27 @@ body {
 .enter { animation: fadeUp 0.7s cubic-bezier(.2,.8,.2,1) both; }
 @media (prefers-reduced-motion: reduce) { .enter { animation: none; } }
 
-/* Landing hero: gentle pendulum swing on the front card */
-@keyframes swing {
-  0%, 100% { transform: rotate(-1.6deg) translateY(0); }
-  50% { transform: rotate(1.6deg) translateY(-6px); }
+
+
+/* Kinetic headline: each word rises out of a mask, staggered */
+@keyframes wordUp {
+  from { transform: translateY(110%) rotate(4deg); opacity: 0; }
+  to { transform: translateY(0) rotate(0); opacity: 1; }
 }
-.swing { animation: swing 3.2s ease-in-out infinite; transform-origin: 50% 0%; }
-@media (prefers-reduced-motion: reduce) { .swing { animation: none; } }
+.kinetic-word { display: inline-block; overflow: hidden; vertical-align: bottom; padding-bottom: 0.08em; margin-bottom: -0.08em; }
+.kinetic-word > span { display: inline-block; animation: wordUp 0.8s cubic-bezier(.2,.9,.2,1) both; }
+@media (prefers-reduced-motion: reduce) { .kinetic-word > span { animation: none; } }
+
+/* How it works: step number pop + pulse ring when reached */
+@keyframes stepPop {
+  0% { transform: scale(0.6); }
+  60% { transform: scale(1.15); }
+  100% { transform: scale(1); }
+}
+@keyframes stepRing {
+  0% { transform: scale(1); opacity: 0.55; }
+  100% { transform: scale(2.1); opacity: 0; }
+}
+.step-pop { animation: stepPop 0.45s cubic-bezier(.2,.9,.2,1) both; }
+.step-ring { animation: stepRing 1.6s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) { .step-pop, .step-ring { animation: none; } }

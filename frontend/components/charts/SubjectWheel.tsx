@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 
@@ -70,7 +70,66 @@ function petal(r0: number, r1: number, a0: number, a1: number) {
   ].join(' ');
 }
 
-export default function SubjectWheel({ data, overall = null }: { data: SubjectDatum[]; overall?: number | null }) {
+/**
+ * Grow-in animation: petals grow from the centre one after another and the
+ * numbers count up, every time the wheel scrolls into view (if animateIn).
+ */
+function useGrowIn(enabled: boolean, count: number) {
+  const [el, setEl] = useState<HTMLDivElement | null>(null);
+  const [t, setT] = useState(enabled ? 0 : 1);
+  useEffect(() => {
+    if (!enabled || !el) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      void Promise.resolve().then(() => setT(1));
+      return;
+    }
+    let raf = 0;
+    const DURATION = 900 + count * 90;
+    const play = () => {
+      cancelAnimationFrame(raf);
+      const start = performance.now();
+      const tick = (now: number) => {
+        const p = Math.min(1, (now - start) / DURATION);
+        setT(p);
+        if (p < 1) raf = requestAnimationFrame(tick);
+      };
+      raf = requestAnimationFrame(tick);
+    };
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (e.isIntersecting) play();
+        else {
+          cancelAnimationFrame(raf);
+          setT(0);
+        }
+      },
+      { threshold: 0.35 },
+    );
+    io.observe(el);
+    return () => {
+      io.disconnect();
+      cancelAnimationFrame(raf);
+    };
+  }, [enabled, count, el]);
+  /** eased progress for petal i (staggered) */
+  const at = (i: number) => {
+    const stagger = 0.08;
+    const local = Math.max(0, Math.min(1, (t * (1 + stagger * count) - i * stagger)));
+    return 1 - Math.pow(1 - local, 3);
+  };
+  return { setEl, at };
+}
+
+export default function SubjectWheel({
+  data,
+  overall = null,
+  animateIn = false,
+}: {
+  data: SubjectDatum[];
+  overall?: number | null;
+  animateIn?: boolean;
+}) {
+  const { setEl: setGrowEl, at: growAt } = useGrowIn(animateIn, data.length);
   const weakest = useMemo(() => {
     const scored = data.filter((d) => d.accuracy !== null);
     return scored.length ? scored.reduce((a, b) => (a.accuracy! <= b.accuracy! ? a : b)).subject : data[0]?.subject;
@@ -84,14 +143,15 @@ export default function SubjectWheel({ data, overall = null }: { data: SubjectDa
   const sel = data.find((d) => d.subject === selected);
 
   return (
-    <div>
+    <div ref={setGrowEl}>
       <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="mx-auto block w-full max-w-[340px]" role="img" aria-label="Accuracy by subject">
         {data.map((d, i) => {
           const a0 = -Math.PI / 2 + i * step;
           const a1 = a0 + step;
           const mid = (a0 + a1) / 2;
           const tried = d.accuracy !== null;
-          const fillR = tried && d.accuracy! > 0 ? Math.max(R0 + 2 * RC + 4, R0 + ((R - R0) * d.accuracy!) / 100) : 0;
+          const shown = tried ? d.accuracy! * growAt(i) : 0;
+          const fillR = tried && shown > 0.5 ? Math.max(R0 + 2 * RC + 4, R0 + ((R - R0) * shown) / 100) : 0;
           const isSel = d.subject === selected;
           // Label sits inside the light petal when it's big, otherwise in the
           // dark track above it — never on the edge between them.
@@ -143,7 +203,7 @@ export default function SubjectWheel({ data, overall = null }: { data: SubjectDa
                 fill={onFill ? 'var(--bg-primary)' : 'var(--text-primary)'}
                 fillOpacity={tried ? 1 : 0.45}
               >
-                {tried ? d.accuracy : '–'}
+                {tried ? Math.round(shown) : '–'}
               </text>
               <text
                 x={lx}
@@ -163,7 +223,7 @@ export default function SubjectWheel({ data, overall = null }: { data: SubjectDa
 
         {/* overall accuracy in the hole */}
         <text x={C} y={C + 4} textAnchor="middle" className="font-display" fontSize="26" fontWeight="700" fill="var(--text-primary)">
-          {overall === null ? '–' : `${overall}%`}
+          {overall === null ? '–' : `${Math.round(overall * growAt(data.length - 1))}%`}
         </text>
         <text x={C} y={C + 19} textAnchor="middle" fontSize="8.5" fontWeight="600" letterSpacing="1" fill="var(--text-secondary)">
           OVERALL
