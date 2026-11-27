@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Menu, X } from 'lucide-react';
+import { LoginButton } from '@/components/auth/LoginModal';
 import ThemeToggle from '@/components/ui/ThemeToggle';
 import Wordmark from '@/components/brand/Wordmark';
 import { useUser } from '@/hooks/useUser';
@@ -50,12 +51,12 @@ export default function Header() {
               </Link>
             ) : (
               <>
-                <Link href="/login" className="rounded-full px-3 py-2 text-sm font-semibold text-text-primary hover:bg-bg-surface-hover">
+                <LoginButton className="rounded-full px-3 py-2 text-sm font-semibold text-text-primary hover:bg-bg-surface-hover">
                   Log in
-                </Link>
-                <Link href="/login" className="btn-solid rounded-full px-4 py-2 text-sm font-semibold">
+                </LoginButton>
+                <LoginButton className="btn-solid rounded-full px-4 py-2 text-sm font-semibold">
                   Start free
-                </Link>
+                </LoginButton>
               </>
             )}
           </div>
@@ -91,12 +92,12 @@ export default function Header() {
                 </Link>
               ) : (
                 <>
-                  <Link href="/login" onClick={() => setOpen(false)} className="flex h-12 flex-1 items-center justify-center rounded-xl border border-border font-semibold text-text-primary">
+                  <LoginButton onClick={() => setOpen(false)} className="flex h-12 flex-1 items-center justify-center rounded-xl border border-border font-semibold text-text-primary">
                     Log in
-                  </Link>
-                  <Link href="/login" onClick={() => setOpen(false)} className="btn-solid flex h-12 flex-1 items-center justify-center rounded-xl font-semibold">
+                  </LoginButton>
+                  <LoginButton onClick={() => setOpen(false)} className="btn-solid flex h-12 flex-1 items-center justify-center rounded-xl font-semibold">
                     Start free
-                  </Link>
+                  </LoginButton>
                 </>
               )}
             </div>

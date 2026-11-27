@@ -426,8 +426,12 @@ body {
 .step-ring { animation: stepRing 1.6s ease-out infinite; }
 @media (prefers-reduced-motion: reduce) { .step-pop, .step-ring { animation: none; } }
 
-/* Google sign-in button (follows Google's branding: neutral surface, multicolour G) */
-.gbtn { background: #131314; color: #E3E3E3; border: 1px solid #8E918F; }
-.gbtn:hover { background: #1f2021; }
-.light .gbtn { background: #FFFFFF; color: #1F1F1F; border-color: #747775; }
-.light .gbtn:hover { background: #F6F7F8; }
+/* Login popup: backdrop fades, card rises + scales in */
+@keyframes backdropIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes panelIn {
+  from { opacity: 0; transform: translateY(14px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.modal-backdrop { animation: backdropIn 0.18s ease-out both; }
+.modal-panel { animation: panelIn 0.28s cubic-bezier(.2,.9,.25,1) both; }
+@media (prefers-reduced-motion: reduce) { .modal-backdrop, .modal-panel { animation: none; } }

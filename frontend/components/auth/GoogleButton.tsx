@@ -25,13 +25,14 @@ export default function GoogleButton() {
     <div>
       <button
         type="button"
+        data-autofocus
         onClick={() => setNotice(true)}
-        className="gbtn flex h-[52px] w-full items-center justify-center gap-3 rounded-full px-5 text-[15px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-primary"
+        className="btn-solid flex h-[52px] w-full items-center justify-center gap-3 rounded-2xl px-5 text-[16px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-primary"
       >
         <GoogleG />
         Continue with Google
       </button>
-      <p aria-live="polite" className="mt-3 min-h-5 text-center text-sm text-text-secondary">
+      <p aria-live="polite" className="mt-2 min-h-5 text-center text-sm text-text-secondary">
         {notice ? 'Google sign-in is being set up. It goes live soon.' : ''}
       </p>
     </div>

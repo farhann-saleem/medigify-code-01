@@ -1,11 +1,13 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
+import { safeNext } from '@/lib/next-path';
 
-// Pages that need a logged-in user.
-const PROTECTED_ROUTES = ['/dashboard', '/profile', '/flashcards', '/test/result', '/test/history', '/welcome'];
+// Pages that need a logged-in user. Practice + tests too: guests must log in
+// before their 5 free MCQs per subject.
+const PROTECTED_ROUTES = ['/dashboard', '/profile', '/flashcards', '/practice', '/test', '/welcome'];
 
 /**
- * Runs ONLY on the paths in `config.matcher` below (protected pages + "/").
+ * Runs ONLY on the paths in `config.matcher` below (app pages, login, "/").
  * Marketing pages, API routes, manifest, service worker and static files skip it.
  */
 export default async function proxy(request: NextRequest) {
@@ -31,26 +33,28 @@ export default async function proxy(request: NextRequest) {
   // getClaims verifies the JWT (locally when the project uses asymmetric keys)
   // and refreshes the session cookie when needed.
   const { data } = await supabase.auth.getClaims();
-  const isLoggedIn = !!data?.claims?.sub;
+  const claims = data?.claims;
+  const isLoggedIn = !!claims?.sub;
+  // Set once the user has given their phone number on /welcome (see that page).
+  const onboarded = (claims?.user_metadata as { onboarded?: boolean } | undefined)?.onboarded === true;
 
-  const { pathname } = request.nextUrl;
+  const { pathname, search, searchParams } = request.nextUrl;
+  const go = (path: string) => redirectWithCookies(new URL(path, request.url), response);
 
   // Logged-in users skip the landing page — unless they asked for it
   // (the Medigify logo inside the app links to /?landing).
-  if (pathname === '/' && isLoggedIn && !request.nextUrl.searchParams.has('landing')) {
-    return redirectWithCookies(new URL('/dashboard', request.url), response);
-  }
+  if (pathname === '/' && isLoggedIn && !searchParams.has('landing')) return go('/dashboard');
 
   // Already signed in: the login page has nothing to do.
-  if (pathname === '/login' && isLoggedIn) {
-    return redirectWithCookies(new URL('/dashboard', request.url), response);
-  }
+  if (pathname === '/login' && isLoggedIn) return go(safeNext(searchParams.get('next')));
 
   const isProtected = PROTECTED_ROUTES.some((r) => pathname === r || pathname.startsWith(`${r}/`));
-  if (isProtected && !isLoggedIn) {
-    const url = new URL('/login', request.url);
-    url.searchParams.set('redirectedFrom', pathname);
-    return redirectWithCookies(url, response);
+  if (isProtected && !isLoggedIn) return go(`/login?next=${encodeURIComponent(pathname + search)}`);
+
+  if (isLoggedIn && isProtected) {
+    // Phone number first: every app page waits until /welcome is done.
+    if (!onboarded && pathname !== '/welcome') return go(`/welcome?next=${encodeURIComponent(pathname + search)}`);
+    if (onboarded && pathname === '/welcome') return go(safeNext(searchParams.get('next')));
   }
 
   return response;
@@ -64,5 +68,5 @@ function redirectWithCookies(url: URL, from: NextResponse) {
 }
 
 export const config = {
-  matcher: ['/', '/login', '/welcome', '/dashboard/:path*', '/profile/:path*', '/flashcards/:path*', '/test/result/:path*', '/test/history'],
+  matcher: ['/', '/login', '/welcome', '/dashboard/:path*', '/profile/:path*', '/flashcards/:path*', '/practice/:path*', '/test/:path*'],
 };

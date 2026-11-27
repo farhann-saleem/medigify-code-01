@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { FlaskConical, Loader2 } from 'lucide-react';
+import { safeNext } from '@/lib/next-path';
 
 interface Persona {
   id: string;
@@ -13,7 +14,7 @@ interface Persona {
  * STAGING ONLY. Renders nothing unless the server reports demo login enabled
  * (preview deployment + staging database). See lib/demo.ts.
  */
-export default function DemoLoginPanel() {
+export default function DemoLoginPanel({ collapsible = false, next = '/dashboard' }: { collapsible?: boolean; next?: string }) {
   const [personas, setPersonas] = useState<Persona[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [reset, setReset] = useState(false);
@@ -39,15 +40,15 @@ export default function DemoLoginPanel() {
       });
       if (!res.ok) throw new Error();
       // Full reload so every part of the app picks up the new session.
-      window.location.href = '/dashboard';
+      window.location.href = safeNext(next);
     } catch {
       setError('Could not sign in. Try again.');
       setBusy(null);
     }
   };
 
-  return (
-    <div className="mb-6 rounded-2xl border border-warning/40 bg-warning/10 p-4">
+  const panel = (
+    <div className={`rounded-2xl border border-warning/40 bg-warning/10 p-4 ${collapsible ? '' : 'mb-6'}`}>
       <p className="mb-1 flex items-center gap-2 text-sm font-bold text-warning">
         <FlaskConical className="h-4 w-4" /> Staging: one-tap test login
       </p>
@@ -73,9 +74,19 @@ export default function DemoLoginPanel() {
       </div>
       <label className="mt-3 flex items-center gap-2 text-xs text-text-secondary">
         <input type="checkbox" checked={reset} onChange={(e) => setReset(e.target.checked)} className="h-4 w-4" />
-        Start fresh (clear this account&apos;s answers and flashcards)
+        Start fresh (clear answers and flashcards, show the welcome form)
       </label>
       {error && <p className="mt-2 text-xs text-error">{error}</p>}
     </div>
+  );
+
+  if (!collapsible) return panel;
+  return (
+    <details className="mt-5 text-left">
+      <summary className="cursor-pointer list-none text-center text-xs font-semibold text-warning underline-offset-2 hover:underline">
+        Staging: use a test account
+      </summary>
+      <div className="mt-3">{panel}</div>
+    </details>
   );
 }

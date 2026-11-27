@@ -25,7 +25,7 @@ export default function SubscribeButton({ selectedModules, promoCode, total }: S
       const user = await getSessionUser(supabase);
 
       if (!user) {
-        router.push('/login?redirect=/pricing');
+        router.push('/login?next=/pricing');
         return;
       }
 

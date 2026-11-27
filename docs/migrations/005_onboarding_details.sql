@@ -1,12 +1,16 @@
 -- 005_onboarding_details.sql
--- Google-only sign-in: after the first Google login the user fills a short
--- "welcome" form (name, phone, exam body, college, year).
+-- Google-only sign-in: after the first login the user fills a short
+-- "welcome" form. Phone number is REQUIRED; name, exam body, college and
+-- year are optional (left as they were when skipped).
 --
 -- Users can't UPDATE phone / exam body / college directly (column grants in
 -- staging_schema.sql), so the form saves through this checked RPC instead.
 -- It validates the input server-side and only ever touches the caller's row.
 --
--- Run on STAGING first (Supabase → SQL editor). Safe to run twice.
+-- Also: questions now need a login (guests can't fetch practice MCQs), and
+-- existing users who already gave a phone number skip the welcome form.
+--
+-- Run on STAGING first (Supabase -> SQL editor). Safe to run twice.
 
 CREATE OR REPLACE FUNCTION public.save_my_details(
   p_first_name text,
@@ -37,26 +41,22 @@ BEGIN
     RAISE EXCEPTION 'invalid phone';
   END IF;
 
-  IF length(trim(coalesce(p_first_name, ''))) = 0 OR length(p_first_name) > 60 OR length(coalesce(p_last_name, '')) > 60 THEN
-    RAISE EXCEPTION 'invalid name';
+  IF length(coalesce(p_first_name, '')) > 60 OR length(coalesce(p_last_name, '')) > 60
+     OR length(coalesce(p_exam_body, '')) > 120 OR length(coalesce(p_college, '')) > 160 THEN
+    RAISE EXCEPTION 'too long';
   END IF;
-  IF length(trim(coalesce(p_exam_body, ''))) = 0 OR length(p_exam_body) > 120 THEN
-    RAISE EXCEPTION 'invalid exam body';
-  END IF;
-  IF length(trim(coalesce(p_college, ''))) = 0 OR length(p_college) > 160 THEN
-    RAISE EXCEPTION 'invalid college';
-  END IF;
-  IF p_year IS NULL OR p_year NOT BETWEEN 1 AND 5 THEN
+  IF p_year IS NOT NULL AND p_year NOT BETWEEN 1 AND 5 THEN
     RAISE EXCEPTION 'invalid year';
   END IF;
 
   UPDATE public.profiles
-     SET first_name        = trim(p_first_name),
-         last_name         = nullif(trim(coalesce(p_last_name, '')), ''),
-         phone             = v_phone,
-         examining_body_id = trim(p_exam_body),
-         college_id        = trim(p_college),
-         academic_year     = p_year
+     SET phone             = v_phone,
+         -- Optional fields: blank / NULL keeps what's already there.
+         first_name        = coalesce(nullif(trim(coalesce(p_first_name, '')), ''), first_name),
+         last_name         = coalesce(nullif(trim(coalesce(p_last_name, '')), ''), last_name),
+         examining_body_id = coalesce(nullif(trim(coalesce(p_exam_body, '')), ''), examining_body_id),
+         college_id        = coalesce(nullif(trim(coalesce(p_college, '')), ''), college_id),
+         academic_year     = coalesce(p_year, academic_year)
    WHERE id = v_uid;
 
   IF NOT FOUND THEN
@@ -67,3 +67,14 @@ $$;
 
 REVOKE ALL ON FUNCTION public.save_my_details(text, text, text, text, text, integer) FROM public, anon;
 GRANT EXECUTE ON FUNCTION public.save_my_details(text, text, text, text, text, integer) TO authenticated;
+
+-- Practice questions need a login now (the site asks guests to sign in first).
+REVOKE EXECUTE ON FUNCTION public.pick_practice_questions(text[], text[], text[], integer) FROM public, anon;
+GRANT  EXECUTE ON FUNCTION public.pick_practice_questions(text[], text[], text[], integer) TO authenticated;
+
+-- Users who already gave a phone number don't need the welcome form.
+UPDATE auth.users u
+   SET raw_user_meta_data = coalesce(u.raw_user_meta_data, '{}'::jsonb) || '{"onboarded": true}'::jsonb
+  FROM public.profiles p
+ WHERE p.id = u.id
+   AND p.phone ~ '^03[0-9]{9}$';

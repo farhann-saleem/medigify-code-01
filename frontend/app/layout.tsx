@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Space_Grotesk, Inter } from 'next/font/google';
 import { ThemeProvider } from '@/hooks/useTheme';
 import { UserProvider } from '@/hooks/useUser';
+import { LoginModalProvider } from '@/components/auth/LoginModal';
 import { Analytics } from '@vercel/analytics/next';
 import './globals.css';
 
@@ -95,7 +96,9 @@ export default function RootLayout({
     >
       <body className="min-h-screen flex flex-col">
         <ThemeProvider>
-          <UserProvider>{children}</UserProvider>
+          <UserProvider>
+            <LoginModalProvider>{children}</LoginModalProvider>
+          </UserProvider>
         </ThemeProvider>
         <Analytics />
         <script

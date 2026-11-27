@@ -1,11 +1,11 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
 import type { MCQ } from '@/lib/types';
 import { CardFront } from '@/components/quiz/FlashFaces';
 import SubjectWheel, { type SubjectDatum } from '@/components/charts/SubjectWheel';
 import StartCta from './StartCta';
+import { LoginButton } from '@/components/auth/LoginModal';
 
 /* ────────────────────────────────────────────────────────────────────────
  * Calm & premium landing. Real app UI as the preview (no phone frame),
@@ -184,7 +184,7 @@ const SLOT: Record<number, { t: string; o: number; z: number }> = {
   [2]: { t: 'translateX(calc(-50% + 110%)) translateY(40px) rotate(16deg) scale(0.85)', o: 0, z: 0 },
 };
 
-export function HeroDeck() {
+function HeroDeck() {
   const reduced = usePrefersReducedMotion();
   const [front, setFront] = useState(0);
   const n = SAMPLE.length;
@@ -515,12 +515,9 @@ export function ClosingCta() {
           </h2>
           <p className="mx-auto mt-4 max-w-md opacity-75">Start with five free questions in every subject. No card needed.</p>
           <div className="mt-8 flex justify-center">
-            <Link
-              href="/login"
-              className="inline-flex min-h-[52px] items-center rounded-xl bg-bg-primary px-6 font-semibold text-text-primary"
-            >
+            <LoginButton className="inline-flex min-h-[52px] items-center rounded-xl bg-bg-primary px-6 font-semibold text-text-primary">
               Start MCQs free
-            </Link>
+            </LoginButton>
           </div>
         </div>
       </Rise>

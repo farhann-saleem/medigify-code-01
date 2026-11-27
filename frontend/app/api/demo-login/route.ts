@@ -53,6 +53,19 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Could not sign in demo user' }, { status: 500 });
   }
 
+  // Demo accounts count as set up (skip /welcome) unless "Start fresh" is ticked.
+  // Must happen before the session is created so the new token carries it.
+  await admin.auth.admin.updateUserById(userId, {
+    user_metadata: {
+      first_name: persona.firstName,
+      last_name: 'Tester',
+      username: `demo_${persona.id}`,
+      academic_year: '1',
+      phone: body.reset ? null : '03000000000',
+      onboarded: !body.reset,
+    },
+  });
+
   // 2. Re-apply this persona's modules (fresh 365-day expiry).
   const expiry = new Date(Date.now() + MODULE_VALIDITY_DAYS * 86_400_000).toISOString();
   const { error: profileError } = await admin
@@ -64,6 +77,8 @@ export async function POST(request: Request) {
       modules_expiry: Object.fromEntries(persona.modules.map((m) => [m, expiry])),
       plan: derivePlan(persona.modules),
       plan_updated_at: new Date().toISOString(),
+      // "Start fresh" → no phone, so the welcome form shows; otherwise keep the test number.
+      phone: body.reset ? null : '03000000000',
     })
     .eq('id', userId);
   if (profileError) console.error('[demo-login] profile update failed:', profileError.message);
