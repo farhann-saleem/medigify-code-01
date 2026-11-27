@@ -62,44 +62,6 @@ export async function removeCard(cardId: string) {
   return !error;
 }
 
-/**
- * Spaced repetition (simplified SM-2).
- *   knewIt = true  → "Got it": interval grows (1 → 3 → ×ease days)
- *   knewIt = false → "Review again": back tomorrow, ease drops a little
- */
-export function nextSchedule(card: Pick<CardRow, 'easiness_factor' | 'interval_days' | 'repetitions'>, knewIt: boolean) {
-  let ease = card.easiness_factor ?? 2.5;
-  let reps = card.repetitions ?? 0;
-  let interval = card.interval_days ?? 0;
-
-  if (knewIt) {
-    reps += 1;
-    interval = reps === 1 ? 1 : reps === 2 ? 3 : Math.round(interval * ease);
-    ease = Math.min(3, ease + 0.1);
-  } else {
-    reps = 0;
-    interval = 1;
-    ease = Math.max(1.3, ease - 0.2);
-  }
-
-  const next = new Date();
-  next.setDate(next.getDate() + interval);
-
-  return {
-    easiness_factor: Number(ease.toFixed(2)),
-    repetitions: reps,
-    interval_days: interval,
-    next_review_date: toIso(next),
-    last_reviewed_at: new Date().toISOString(),
-  };
-}
-
-export async function reviewCard(card: CardRow, knewIt: boolean) {
-  const update = nextSchedule(card, knewIt);
-  const { error } = await createClient().from('flashcards').update(update).eq('id', card.id);
-  return { ok: !error, update };
-}
-
 /** Local calendar date as YYYY-MM-DD (not UTC — avoids "yesterday" dates in Pakistan evenings). */
 export function todayIso() {
   return toIso(new Date());
@@ -107,10 +69,6 @@ export function todayIso() {
 
 function toIso(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-export function isDue(card: Pick<CardRow, 'next_review_date'>) {
-  return !card.next_review_date || card.next_review_date <= todayIso();
 }
 
 /** Remove a question from the deck by question id (used by the bookmark toggle). */

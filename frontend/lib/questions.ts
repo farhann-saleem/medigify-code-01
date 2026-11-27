@@ -7,7 +7,7 @@ import type { MCQ, SubjectInfo } from '@/lib/types';
 /**
  * Question bank access. The bank lives in Supabase and is NOT shipped to the
  * browser; these helpers call database functions that only return what the
- * current user is allowed to see (see docs/migrations/002_lock_questions.sql).
+ * current user is allowed to see (see docs/database/migrations/002_lock_questions.sql).
  */
 
 export interface CatalogRow {

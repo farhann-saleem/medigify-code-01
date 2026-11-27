@@ -1,11 +1,9 @@
 -- ============================================================================
--- Medigify — full schema for a FRESH Supabase project (staging)
+-- Medigify: base schema (tables, row level security, new-user trigger)
 -- ----------------------------------------------------------------------------
--- Rebuilt from: production table structure (REST API spec, 2026-11-27),
--- docs/supabase_schema.md, docs/questions_table.sql, and how app code writes data.
---
--- Run ONCE in the staging project's SQL Editor. Safe to re-run (idempotent).
--- DO NOT run on production.
+-- For a FRESH Supabase project: run this file, then every file in
+-- docs/database/migrations/ in number order. Safe to re-run (idempotent).
+-- Production and staging already have it applied.
 -- ============================================================================
 
 BEGIN;

@@ -5,7 +5,7 @@
 -- number; p_phone stays in the signature and is validated only if sent.
 --
 -- Users can't UPDATE phone / exam body / college directly (column grants in
--- staging_schema.sql), so the form saves through this checked RPC instead.
+-- schema.sql), so the form saves through this checked RPC instead.
 -- It validates the input server-side and only ever touches the caller's row.
 --
 -- Also: questions now need a login (guests can't fetch practice MCQs), and

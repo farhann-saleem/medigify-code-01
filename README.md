@@ -1,121 +1,72 @@
-# Medify
+# Medigify
 
-Medify is a modern, production-ready Next.js application focused on delivering a secure, accessible, and performant healthcare experience. This repository contains the full-stack frontend built with Next.js and supporting assets for data, documentation, and deployment.
+MCQ question bank for Pakistani medical students: past paper MCQs with explanations, flashcards and timed tests. Web app plus installable PWA.
 
-Key goals:
-- Clear, maintainable code and modular components
-- Fast page loads and strong SEO with server-side rendering
-- Accessible UI and secure handling of patient data
+- Live: https://medigify.com (branch `main`)
+- Staging: Vercel preview of branch `staging`, on its own Supabase project
 
-## Table of Contents
-- Project Overview
-- Features
-- Tech Stack
-- Architecture
-- Quickstart
-- Environment
-- Building & Testing
-- Deployment
-- Contributing
-- License & Contact
+## Stack
 
-## Project Overview
-Medify provides a scalable foundation for health-related web applications. It is designed for rapid iteration and safe deployment: auth-ready, responsive UI components, and opinionated conventions for folder structure and configuration.
+Next.js 16 (App Router, `proxy.ts` instead of middleware), React 19, Tailwind CSS v4, Supabase (Postgres, auth, row level security), Serwist (PWA), Vercel. Sign-in is Google only (Google Identity Services + `supabase.auth.signInWithIdToken`).
 
-## Features
-- Server-side rendering and static optimization (Next.js)
-- Responsive, accessible UI components
-- Environment-driven configuration for secrets and APIs
-- Dedicated folders for frontend, data, docs, and scripts
+## Folders
 
-## Tech Stack
-- Framework: Next.js (app router)
-- Language: TypeScript
-- Styling: CSS Modules / Tailwind (if included)
-- Deployment: Vercel / any Node-compatible host
+```
+frontend/                 the Next.js app
+  app/
+    (marketing)/          public pages: landing, FAQ, pricing, install guide, policies
+    (app)/                logged-in app: Home, Practice, Test, Cards, Profile, payment
+    (auth)/               /welcome (first-login details), /signup → /login
+    login/                full-page login (same card as the popup)
+    api/                  demo login (staging only), payments
+  components/             UI by area: landing, auth, app, quiz, charts, layout, ui
+  hooks/                  useUser, useTheme, useNotifications, ...
+  lib/                    data access (questions, cards, tests, home), plans, pricing
+  proxy.ts                login gate + first-login /welcome redirect
+docs/
+  database/schema.sql     base schema
+  database/migrations/    numbered changes, run in order
+  design/DIRECTION.md     design system rules
+  adding-mcqs.md          how to add questions
+scripts/
+  seed-mcqs.mjs           parse MCQ text files and upsert into Supabase
+  notify.mjs              send a notification to the in-app bell
+```
 
-## Architecture
-- /app — Next.js application entry points and routes
-- /frontend — UI components and pages (if present)
-- /data — seed data and fixtures
-- /docs — project documentation and design notes
-- /scripts — utility scripts for development and deployments
+## Run locally
 
-## Quickstart
-Prerequisites: Node.js 18+, npm (or yarn/pnpm), and a modern browser.
+```bash
+cd frontend
+npm install
+npm run dev
+```
 
-1. Clone the repository
+`frontend/.env.local` (not in git) needs:
 
-   git clone <repo-url> && cd medify
+```
+NEXT_PUBLIC_SUPABASE_URL=...
+NEXT_PUBLIC_SUPABASE_ANON_KEY=...
+SUPABASE_SERVICE_ROLE_KEY=...
+```
 
-2. Install dependencies
+Use the **staging** Supabase keys locally. Production keys live only in Vercel (Production). On staging, the login popup also offers one-tap test accounts.
 
-   npm install
-   # or
-   yarn install
-   # or
-   pnpm install
+## Database
 
-3. Run development server
+New Supabase project: run `docs/database/schema.sql`, then each file in `docs/database/migrations/` in number order, then load questions with `node scripts/seed-mcqs.mjs --env <env file>`. Then turn on the Google provider (Authentication, Providers) with the Google client ID and secret.
 
-   npm run dev
-   # visit http://localhost:3000
+Changes to an existing database go in a new numbered migration file. Run it on staging first, then production.
 
-## Environment
-Copy the example env and populate required secrets before running in production:
+## Deploy
 
-   cp .env.example .env.local
+1. Work on `staging`, push, and check the staging preview.
+2. When it's approved, fast-forward `main` to `staging`. Vercel deploys production.
+3. If the change has a migration, run it on the production database first.
 
-Common variables:
-- NEXT_PUBLIC_API_URL — public API endpoint
-- DATABASE_URL — database connection string (if applicable)
-- NEXTAUTH_SECRET — authentication secret
+## Notifications
 
-## Building & Testing
-Build for production:
+```bash
+node scripts/notify.mjs "Title" "Message" /practice --kind content
+```
 
-   npm run build
-   npm start
-
-Run tests (if present):
-
-   npm test
-
-## Deployment
-Medify is tested for deployment on Vercel. Recommended Vercel project settings when importing the GitHub repository:
-
-- Team: medigifyglobal-5671 (select your team in Vercel)
-- Project Name: medigify-code
-- Root Directory: frontend
-- Install Command: npm install
-- Build Command: npm run build  (ensure package.json defines a "build" script; Vercel may auto-fill as "npm build")
-- Output Directory: dist
-
-Deploy using the Vercel UI or CLI:
-1. Import the repository in the Vercel dashboard and set Root Directory to "frontend".
-2. Apply the Install, Build, and Output Directory values above.
-3. Add required environment variables (NEXT_PUBLIC_API_URL, DATABASE_URL, NEXTAUTH_SECRET, etc.) in Vercel's Environment settings.
-4. Enable automatic deployments from the main branch and set up preview branches as needed.
-
-Notes:
-- If the Next.js build outputs a different folder (for example `.next`), adjust the Output Directory accordingly.
-- Use Vercel secrets or your cloud provider's secret manager for production credentials.
-- For CI/CD via the Vercel CLI, run `vercel --prod` from the frontend directory after building.
-
-## Contributing
-Contributions are welcome. Please follow these steps:
-1. Fork the repository
-2. Create a feature branch: git checkout -b feat/your-feature
-3. Open a pull request with a clear title and description
-
-Please include tests and update documentation for behavioral changes.
-
-## License
-Specify the project license in LICENSE (e.g., MIT). If none, add one before public release.
-
-## Contact
-For questions or enterprise inquiries, open an issue or contact the maintainers listed in the repository.
-
----
-
-This README was rewritten to provide a professional overview and clear developer onboarding. If specific project details (license, deployment URL, API contracts, or CI) should be included, provide them and the README will be updated accordingly.
+Uses `frontend/.env.local` (staging) unless `--env <file>` is given, and asks before sending.

@@ -57,7 +57,7 @@ export default function SubscribeButton({ selectedModules, promoCode, total }: S
       <button
         onClick={handleSubscribe}
         disabled={disabled}
-        className="relative block w-full py-3.5 px-6 rounded-xl gradient-accent hover:opacity-90 text-on-accent text-center font-semibold transition-all duration-200 disabled:opacity-60 shadow-md shadow-accent/20 cursor-pointer"
+        className="relative block w-full py-3.5 px-6 rounded-xl btn-solid text-center font-semibold transition-all duration-200 disabled:opacity-60 shadow-md shadow-accent/20 cursor-pointer"
       >
         {loading ? (
           <Loader2 className="w-4 h-4 inline mr-2 -mt-0.5 animate-spin" />

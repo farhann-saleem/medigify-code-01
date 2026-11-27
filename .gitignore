@@ -56,3 +56,6 @@ client_secret_*.json
 
 # Local database exports (contain user data)
 backups/
+
+# Seed script output (generated)
+frontend/data/

@@ -58,7 +58,7 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
  * First-time details, shown once after the first sign-in (the proxy sends
  * app pages here until it's done). Everything is optional: Continue saves
  * what was filled in, "Skip for now" just moves on. Saves via the
- * save_my_details RPC (docs/migrations/005_onboarding_details.sql).
+ * save_my_details RPC (docs/database/migrations/005_onboarding_details.sql).
  */
 export default function WelcomePage() {
   return (
