@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { ArrowRight, ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
+import StartCta from './StartCta';
 
 /* Editorial landing sections — two-tone, condensed caps, mono labels, hairlines. */
 
@@ -31,9 +32,7 @@ export function EditorialHero() {
             real exam. Built for Pakistani medical students.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link href="/signup" className="btn-solid inline-flex min-h-[52px] items-center gap-2 rounded-xl px-6 font-semibold">
-              Start free <ArrowRight className="h-5 w-5" />
-            </Link>
+            <StartCta />
             <Link
               href="/practice"
               className="inline-flex min-h-[52px] items-center rounded-xl border border-border px-6 font-semibold text-text-primary hover:bg-bg-surface-hover"
@@ -164,9 +163,7 @@ export function FinalCTAEditorial() {
           won&apos;t wait.
         </h2>
         <div className="mt-8 flex flex-wrap items-center gap-4">
-          <Link href="/signup" className="btn-solid inline-flex min-h-[52px] items-center gap-2 rounded-xl px-6 font-semibold">
-            Create free account <ArrowRight className="h-5 w-5" />
-          </Link>
+          <StartCta />
           <span className="label-mono">Free to start · No card needed</span>
         </div>
       </div>

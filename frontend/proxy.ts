@@ -35,8 +35,9 @@ export default async function proxy(request: NextRequest) {
 
   const { pathname } = request.nextUrl;
 
-  // Logged-in users skip the marketing landing page.
-  if (pathname === '/' && isLoggedIn) {
+  // Logged-in users skip the landing page — unless they asked for it
+  // (the Medigify logo inside the app links to /?landing).
+  if (pathname === '/' && isLoggedIn && !request.nextUrl.searchParams.has('landing')) {
     return redirectWithCookies(new URL('/dashboard', request.url), response);
   }
 
