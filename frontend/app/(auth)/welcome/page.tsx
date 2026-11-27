@@ -147,7 +147,7 @@ function WelcomeForm() {
     });
     if (rpcError) {
       setError(
-        rpcError.message.includes('phone')
+        rpcError.message.includes('invalid phone')
           ? 'That phone number doesn\'t look right. Check it and try again.'
           : 'Could not save your details. Please try again.',
       );
