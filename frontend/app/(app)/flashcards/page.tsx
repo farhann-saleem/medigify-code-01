@@ -1,246 +1,276 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { AlertCircle, BookOpen, CalendarClock, Loader2, Trash2 } from 'lucide-react';
-import Button from '@/components/ui/Button';
-import { createClient, getSessionUser } from '@/lib/supabase/client';
+import { Check, Eye, Layers, RotateCcw, Trash2, XCircle, Bookmark } from 'lucide-react';
+import { createClient } from '@/lib/supabase/client';
+import { useUser } from '@/hooks/useUser';
 import { fetchFlashcardQuestions } from '@/lib/questions';
+import { isDue, removeCard, reviewCard, type CardRow } from '@/lib/cards';
 import type { MCQ } from '@/lib/types';
+import {
+  BottomBar,
+  Explanation,
+  PrimaryButton,
+  QuestionStem,
+  SecondaryButton,
+  SessionHeader,
+} from '@/components/quiz/QuizParts';
 
-interface FlashcardRow {
-  id: string;
-  question_id: string;
-  subject: string;
-  topic: string | null;
-  created_at: string;
-  next_review_date: string | null;
-}
+type Filter = 'all' | 'wrong' | 'saved';
 
-export default function FlashcardsPage() {
-  const router = useRouter();
-  const [flashcards, setFlashcards] = useState<FlashcardRow[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [removingId, setRemovingId] = useState<string | null>(null);
+/* ── Review mode: flip through due cards ─────────────────────────────────── */
+function Review({
+  deck,
+  questions,
+  onDone,
+  onReviewed,
+}: {
+  deck: CardRow[];
+  questions: Map<string, MCQ>;
+  onDone: () => void;
+  onReviewed: (id: string, patch: Partial<CardRow>) => void;
+}) {
+  const [index, setIndex] = useState(0);
+  const [flipped, setFlipped] = useState(false);
+  const [knownCount, setKnownCount] = useState(0);
+  const playable = deck.filter((c) => questions.has(c.question_id));
 
-  const [questionMap, setQuestionMap] = useState<Map<string, MCQ>>(() => new Map());
+  if (index >= playable.length) {
+    return (
+      <div className="mx-auto max-w-2xl px-4 pt-10 pb-32 text-center md:pb-12">
+        <p className="text-sm font-semibold uppercase tracking-wider text-text-secondary">Review done</p>
+        <h1 className="mt-2 font-heading text-3xl font-bold text-text-primary">
+          {knownCount} / {playable.length} known
+        </h1>
+        <p className="mx-auto mt-3 max-w-sm text-sm text-text-secondary">
+          Cards you knew come back in a few days. The rest come back tomorrow.
+        </p>
+        <BottomBar>
+          <PrimaryButton onClick={onDone}>Back to Cards</PrimaryButton>
+        </BottomBar>
+      </div>
+    );
+  }
 
-  useEffect(() => {
-    const fetchFlashcards = async () => {
-      const isMockMode =
-        process.env.NEXT_PUBLIC_SUPABASE_URL === 'https://mock-project.supabase.co';
+  const card = playable[index];
+  const q = questions.get(card.question_id)!;
 
-      if (isMockMode) {
-        if (!localStorage.getItem('mock_user_id')) {
-          router.push('/login');
-          return;
-        }
-
-        setFlashcards([]);
-        setLoading(false);
-        return;
-      }
-
-      try {
-        const supabase = createClient();
-        const user = await getSessionUser(supabase);
-
-        if (!user) {
-          router.push('/login');
-          return;
-        }
-
-        const [cardsRes, questions] = await Promise.all([
-          supabase
-            .from('flashcards')
-            .select('id, question_id, subject, topic, created_at, next_review_date')
-            .eq('user_id', user.id)
-            .order('next_review_date', { ascending: true })
-            .order('created_at', { ascending: false }),
-          fetchFlashcardQuestions(),
-        ]);
-
-        if (cardsRes.error) {
-          throw cardsRes.error;
-        }
-
-        setQuestionMap(questions);
-        setFlashcards(cardsRes.data ?? []);
-      } catch (err) {
-        console.error('Failed to load flashcards:', err);
-        setError('Could not load your flashcards right now.');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    void fetchFlashcards();
-  }, [router]);
-
-  const dueTodayCount = flashcards.filter((flashcard) => {
-    if (!flashcard.next_review_date) {
-      return false;
-    }
-
-    return flashcard.next_review_date <= new Date().toISOString().slice(0, 10);
-  }).length;
-
-  const handleRemove = async (flashcardId: string) => {
-    setRemovingId(flashcardId);
-    setError(null);
-
-    try {
-      const supabase = createClient();
-      const { error: deleteError } = await supabase
-        .from('flashcards')
-        .delete()
-        .eq('id', flashcardId);
-
-      if (deleteError) {
-        throw deleteError;
-      }
-
-      setFlashcards((prev) => prev.filter((flashcard) => flashcard.id !== flashcardId));
-    } catch (err) {
-      console.error('Failed to delete flashcard:', err);
-      setError('Could not remove that flashcard. Please try again.');
-    } finally {
-      setRemovingId(null);
-    }
+  const answer = async (knewIt: boolean) => {
+    if (knewIt) setKnownCount((k) => k + 1);
+    const { update } = await reviewCard(card, knewIt);
+    onReviewed(card.id, update);
+    setFlipped(false);
+    setIndex((i) => i + 1);
+    window.scrollTo({ top: 0 });
   };
 
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="flex flex-col items-center gap-4">
-          <div className="w-10 h-10 border-2 border-accent border-t-transparent rounded-full animate-spin" />
-          <p className="text-text-secondary text-sm">Loading your flashcards...</p>
+  return (
+    <div className="mx-auto max-w-2xl px-4 pt-4 pb-32 sm:px-6 md:pb-12">
+      <SessionHeader index={index} total={playable.length} exitHref="/flashcards" onExit={onDone} />
+      <div className="rounded-2xl border border-border bg-bg-surface p-5">
+        <QuestionStem question={q} />
+        {!flipped ? (
+          <ul className="space-y-1.5 text-[15px] text-text-secondary">
+            {(Object.keys(q.options) as (keyof MCQ['options'])[])
+              .filter((k) => q.options[k])
+              .map((k) => (
+                <li key={k}>
+                  <span className="font-semibold text-text-primary">{k.toUpperCase()}.</span> {q.options[k]}
+                </li>
+              ))}
+          </ul>
+        ) : (
+          <div className="mt-1 rounded-xl bg-success/10 p-4">
+            <p className="text-xs font-semibold uppercase tracking-wider text-success">Answer</p>
+            <p className="mt-1 text-lg font-semibold text-text-primary">
+              {q.correct_option.toUpperCase()}. {q.options[q.correct_option]}
+            </p>
+          </div>
+        )}
+      </div>
+      {flipped && (
+        <div className="mt-4">
+          <Explanation question={q} />
         </div>
+      )}
+      <BottomBar>
+        {!flipped ? (
+          <PrimaryButton onClick={() => setFlipped(true)}>
+            <Eye className="h-5 w-5" /> Show answer
+          </PrimaryButton>
+        ) : (
+          <>
+            <SecondaryButton onClick={() => void answer(false)}>
+              <RotateCcw className="h-4 w-4" /> Review again
+            </SecondaryButton>
+            <PrimaryButton onClick={() => void answer(true)}>
+              <Check className="h-5 w-5" /> Got it
+            </PrimaryButton>
+          </>
+        )}
+      </BottomBar>
+    </div>
+  );
+}
+
+/* ── Deck overview ───────────────────────────────────────────────────────── */
+export default function CardsPage() {
+  const { user, isLoading: userLoading } = useUser();
+  const [cards, setCards] = useState<CardRow[] | null>(null);
+  const [questions, setQuestions] = useState<Map<string, MCQ>>(() => new Map());
+  const [error, setError] = useState<string | null>(null);
+  const [filter, setFilter] = useState<Filter>('all');
+  const [reviewDeck, setReviewDeck] = useState<CardRow[] | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const [res, qs] = await Promise.all([
+        createClient()
+          .from('flashcards')
+          .select('id, question_id, subject, topic, source, easiness_factor, interval_days, repetitions, next_review_date, created_at')
+          .order('next_review_date', { ascending: true })
+          .order('created_at', { ascending: false }),
+        fetchFlashcardQuestions(),
+      ]);
+      if (res.error) throw res.error;
+      setQuestions(qs);
+      setCards((res.data ?? []) as CardRow[]);
+    } catch {
+      setError('Could not load your cards right now.');
+      setCards([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (userLoading || !user) return;
+    void Promise.resolve().then(load);
+  }, [userLoading, user, load]);
+
+  const due = useMemo(() => (cards ?? []).filter(isDue), [cards]);
+  const wrongCount = (cards ?? []).filter((c) => c.source === 'wrong').length;
+  const savedCount = (cards ?? []).filter((c) => c.source !== 'wrong').length;
+  const shown = (cards ?? []).filter((c) => filter === 'all' || (filter === 'wrong' ? c.source === 'wrong' : c.source !== 'wrong'));
+
+  if (reviewDeck) {
+    return (
+      <Review
+        deck={reviewDeck}
+        questions={questions}
+        onDone={() => setReviewDeck(null)}
+        onReviewed={(id, patch) => setCards((cs) => cs?.map((c) => (c.id === id ? { ...c, ...patch } : c)) ?? cs)}
+      />
+    );
+  }
+
+  if (cards === null) {
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-16 text-center">
+        <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-accent border-t-transparent" />
       </div>
     );
   }
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-10">
-      <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 mb-8">
-        <div>
-          <h1 className="font-heading text-3xl md:text-4xl font-bold text-text-primary">
-            Flashcards
-          </h1>
-          <p className="text-text-secondary mt-2 max-w-2xl">
-            Questions you saved during practice for later review.
-          </p>
+    <div className="mx-auto max-w-2xl px-4 pt-6 pb-32 sm:px-6 md:pb-12">
+      <h1 className="font-heading text-2xl font-bold text-text-primary md:text-3xl">Cards</h1>
+      <p className="mt-1 mb-5 text-sm text-text-secondary">
+        Questions you got wrong land here automatically. Add any question yourself with “Add to Cards”.
+      </p>
+
+      {error && (
+        <p role="alert" className="mb-4 rounded-lg border border-error/30 bg-error/10 px-4 py-3 text-sm text-error">{error}</p>
+      )}
+
+      <div className="mb-5 grid grid-cols-3 gap-2">
+        <div className="rounded-xl border border-border bg-bg-surface p-3">
+          <p className="text-2xl font-bold tabular-nums text-accent">{due.length}</p>
+          <p className="text-xs text-text-secondary">Due today</p>
         </div>
-        <div className="grid grid-cols-2 gap-3 min-w-[220px]">
-          <div className="bg-bg-surface border border-border rounded-xl p-4">
-            <p className="text-xs uppercase tracking-wider text-text-secondary">Saved</p>
-            <p className="font-heading text-2xl font-bold text-text-primary mt-1">
-              {flashcards.length}
-            </p>
-          </div>
-          <div className="bg-bg-surface border border-border rounded-xl p-4">
-            <p className="text-xs uppercase tracking-wider text-text-secondary">Due Today</p>
-            <p className="font-heading text-2xl font-bold text-accent mt-1">
-              {dueTodayCount}
-            </p>
-          </div>
+        <div className="rounded-xl border border-border bg-bg-surface p-3">
+          <p className="text-2xl font-bold tabular-nums text-text-primary">{wrongCount}</p>
+          <p className="text-xs text-text-secondary">From mistakes</p>
+        </div>
+        <div className="rounded-xl border border-border bg-bg-surface p-3">
+          <p className="text-2xl font-bold tabular-nums text-text-primary">{savedCount}</p>
+          <p className="text-xs text-text-secondary">Saved by you</p>
         </div>
       </div>
 
-      {error && (
-        <div className="mb-6 rounded-lg border border-error/20 bg-error/10 p-4 text-sm text-error flex items-start gap-3">
-          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-          <p>{error}</p>
-        </div>
-      )}
-
-      {flashcards.length === 0 ? (
-        <div className="bg-bg-surface border border-border rounded-2xl p-10 text-center">
-          <div className="w-14 h-14 rounded-full bg-accent/10 border border-accent/20 flex items-center justify-center mx-auto mb-4">
-            <BookOpen className="w-6 h-6 text-accent" />
-          </div>
-          <h2 className="font-heading text-2xl font-semibold text-text-primary mb-2">
-            No flashcards yet
-          </h2>
-          <p className="text-text-secondary max-w-md mx-auto mb-6">
-            Save a question from practice after you answer it incorrectly and it will appear here for spaced review.
+      {cards.length === 0 ? (
+        <div className="rounded-2xl border border-border bg-bg-surface p-8 text-center">
+          <Layers className="mx-auto mb-3 h-8 w-8 text-text-secondary" />
+          <p className="font-semibold text-text-primary">No cards yet</p>
+          <p className="mx-auto mt-1 max-w-xs text-sm text-text-secondary">
+            Take a quiz or a test. Every question you miss shows up here for review.
           </p>
-          <Link href="/practice">
-            <Button variant="filled" size="lg">
-              Start Practice
-            </Button>
-          </Link>
+          <div className="mt-5 flex justify-center gap-3">
+            <Link href="/practice" className="rounded-xl border border-border px-4 py-2.5 text-sm font-semibold text-text-primary">Practice</Link>
+            <Link href="/test" className="rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white">Take a test</Link>
+          </div>
         </div>
       ) : (
-        <div className="space-y-4">
-          {flashcards.map((flashcard) => {
-            const question = questionMap.get(flashcard.question_id);
-
-            return (
-              <div
-                key={flashcard.id}
-                className="bg-bg-surface border border-border rounded-2xl p-5 md:p-6"
+        <>
+          <div className="mb-3 flex gap-2" role="tablist">
+            {([
+              ['all', 'All', cards.length],
+              ['wrong', 'Mistakes', wrongCount],
+              ['saved', 'Saved', savedCount],
+            ] as [Filter, string, number][]).map(([id, label, n]) => (
+              <button
+                key={id}
+                role="tab"
+                aria-selected={filter === id}
+                onClick={() => setFilter(id)}
+                className={`rounded-full border px-3.5 py-1.5 text-sm font-medium ${
+                  filter === id ? 'border-accent bg-accent text-white' : 'border-border bg-bg-surface text-text-primary'
+                }`}
               >
-                <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
-                  <div className="space-y-3 flex-1">
-                    <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <span className="inline-flex items-center rounded-full bg-accent/10 border border-accent/20 px-2.5 py-1 font-medium text-accent">
-                        {flashcard.subject}
-                      </span>
-                      {flashcard.topic && (
-                        <span className="inline-flex items-center rounded-full bg-bg-primary border border-border px-2.5 py-1 font-medium text-text-secondary">
-                          {flashcard.topic}
-                        </span>
-                      )}
-                      {flashcard.next_review_date && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-bg-primary border border-border px-2.5 py-1 font-medium text-text-secondary">
-                          <CalendarClock className="w-3 h-3" />
-                          Review {flashcard.next_review_date}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-base md:text-lg font-medium text-text-primary leading-relaxed">
-                      {question?.statement ?? 'This question is no longer available in the local bank, but the flashcard record still exists.'}
+                {label} <span className="opacity-70">{n}</span>
+              </button>
+            ))}
+          </div>
+
+          <ul className="space-y-2">
+            {shown.map((c) => {
+              const q = questions.get(c.question_id);
+              return (
+                <li key={c.id} className="flex items-start gap-3 rounded-xl border border-border bg-bg-surface p-4">
+                  {c.source === 'wrong' ? (
+                    <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-error" aria-label="From a mistake" />
+                  ) : (
+                    <Bookmark className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-label="Saved by you" />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="line-clamp-2 text-[15px] text-text-primary">{q?.statement ?? 'Question unavailable'}</p>
+                    <p className="mt-1 text-xs text-text-secondary">
+                      {c.subject}
+                      {isDue(c) ? ' · due now' : c.next_review_date ? ` · next ${c.next_review_date}` : ''}
                     </p>
-                    {question?.explanation && (
-                      <div className="border-l-2 border-accent bg-bg-primary rounded-r-xl p-4 space-y-1.5">
-                        {question.explanation[question.correct_option as keyof typeof question.explanation] && (
-                          <p className="text-sm leading-relaxed text-text-secondary">
-                            <span className="font-medium text-success">{question.correct_option.toUpperCase()}:</span>{' '}
-                            {question.explanation[question.correct_option as keyof typeof question.explanation]}
-                          </p>
-                        )}
-                        {Object.entries(question.explanation)
-                          .filter(([key]) => key !== question.correct_option)
-                          .map(([key, text]) => (
-                            <p key={key} className="text-sm text-text-secondary leading-relaxed">
-                              <span className="font-medium">{key.toUpperCase()}:</span> {text}
-                            </p>
-                          ))}
-                      </div>
-                    )}
                   </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => handleRemove(flashcard.id)}
-                    disabled={removingId === flashcard.id}
-                    className="justify-center sm:self-start"
+                  <button
+                    type="button"
+                    aria-label="Remove card"
+                    onClick={async () => {
+                      if (await removeCard(c.id)) setCards((cs) => cs?.filter((x) => x.id !== c.id) ?? cs);
+                    }}
+                    className="-mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-text-secondary hover:bg-bg-surface-hover hover:text-error"
                   >
-                    {removingId === flashcard.id ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <Trash2 className="w-4 h-4 mr-2" />
-                    )}
-                    Remove
-                  </Button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+
+          <BottomBar>
+            {due.length > 0 ? (
+              <PrimaryButton onClick={() => setReviewDeck(due)}>Review {due.length} due</PrimaryButton>
+            ) : (
+              <PrimaryButton onClick={() => setReviewDeck(shown)}>Review all {shown.length}</PrimaryButton>
+            )}
+          </BottomBar>
+        </>
       )}
     </div>
   );

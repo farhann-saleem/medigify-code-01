@@ -4,6 +4,7 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 import { MCQ, Answer, PracticeSessionState } from '@/lib/types';
 import { createClient, getSessionUser } from '@/lib/supabase/client';
 import { savePracticeSession, type SavedPracticeSession } from '@/lib/practiceStorage';
+import { addToCards } from '@/lib/cards';
 
 function createSessionState(questions: MCQ[], restored?: SavedPracticeSession | null): PracticeSessionState {
   const now = Date.now();
@@ -99,6 +100,8 @@ export function usePracticeSession(
       };
 
       syncAttempt();
+      // Wrong answers go straight into the Cards deck for later review.
+      if (!isCorrect) void addToCards([currentQuestion], 'wrong');
     },
     [currentQuestion, hasAnswered]
   );

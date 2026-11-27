@@ -298,7 +298,7 @@ function PracticeSessionStage({
       setSavedFlashcardIds((prev) => new Set(prev).add(currentQuestion.id));
     } catch (error) {
       console.error('Failed to save flashcard:', error);
-      setFlashcardError('Could not add this question to your flashcards.');
+      setFlashcardError('Could not add this question to your Cards.');
     } finally {
       setSavingFlashcardId(null);
     }
@@ -464,7 +464,7 @@ function PracticeSessionStage({
                 ) : (
                   <Bookmark className="w-4 h-4" />
                 )}
-                {currentQuestionSaved ? 'Added to Flashcards' : 'Add to Flashcards'}
+                {currentQuestionSaved ? 'In your Cards' : 'Add to Cards'}
               </button>
               {flashcardError && (
                 <p className="text-xs text-error">{flashcardError}</p>

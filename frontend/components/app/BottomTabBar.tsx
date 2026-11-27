@@ -13,7 +13,7 @@ export default function BottomTabBar() {
       aria-label="App navigation"
       className="md:hidden fixed inset-x-0 bottom-0 z-40 border-t border-border bg-bg-surface pb-[env(safe-area-inset-bottom)]"
     >
-      <ul className="grid grid-cols-4">
+      <ul className="grid grid-cols-5">
         {APP_NAV.map(({ href, label, icon: Icon }) => {
           const active = isActive(pathname, href);
           return (
@@ -21,7 +21,7 @@ export default function BottomTabBar() {
               <Link
                 href={href}
                 aria-current={active ? 'page' : undefined}
-                className={`flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors ${
+                className={`flex h-16 flex-col items-center justify-center gap-1 text-[10.5px] font-medium transition-colors ${
                   active ? 'text-accent' : 'text-text-secondary active:text-text-primary'
                 }`}
               >

@@ -47,10 +47,10 @@ const SUBJECT_STYLES = [
 ];
 
 const QUICK_ACTIONS = [
-  { label: 'Quick 10',       desc: 'Random 10 MCQs',        href: '/practice/session?count=10',                    icon: Zap },
-  { label: 'Embryology',     desc: '5 MCQs',                href: '/practice/session?subjects=Embryology&count=5', icon: BookOpen },
-  { label: 'Weak Areas',     desc: 'Practice low scores',   href: '/practice',                                     icon: TrendingUp },
-  { label: 'Custom Session', desc: 'Choose your subjects',  href: '/practice',                                     icon: RefreshCw },
+  { label: 'Quick quiz',     desc: '10 random MCQs',        href: '/practice/session?subjects=all&difficulty=all&module=all&count=10', icon: Zap },
+  { label: 'Study cards',    desc: 'Flip & learn a topic',  href: '/practice',                                                         icon: BookOpen },
+  { label: 'Timed test',     desc: 'Exam conditions',       href: '/test',                                                             icon: Clock },
+  { label: 'Review Cards',   desc: 'Your mistakes',         href: '/flashcards',                                                       icon: RefreshCw },
 ];
 
 
@@ -434,19 +434,19 @@ export default function DashboardPage() {
           </p>
         </div>
 
-        {/* Mock Tests placeholder */}
-        <div className="bg-bg-surface border border-dashed border-border rounded-xl p-6 flex flex-col items-center justify-center text-center gap-3">
-          <div className="p-3 bg-border/50 rounded-full">
-            <Clock className="w-6 h-6 text-text-secondary" />
+        {/* Timed tests */}
+        <Link href="/test" className="bg-bg-surface border border-border rounded-xl p-6 flex flex-col items-center justify-center text-center gap-3 hover:border-accent/40 transition-colors">
+          <div className="p-3 bg-accent/10 rounded-full">
+            <Clock className="w-6 h-6 text-accent" />
           </div>
           <div>
-            <h2 className="font-heading font-semibold text-text-primary mb-1">Mock Tests</h2>
+            <h2 className="font-heading font-semibold text-text-primary mb-1">Timed Tests</h2>
             <p className="text-text-secondary text-sm">
-              Coming in Phase 3 — full timed exams with UHS & NUMS patterns.
+              Exam conditions. See what you got right only after you submit.
             </p>
           </div>
-          <span className="text-xs px-3 py-1 rounded-full bg-border text-text-secondary font-medium">Phase 3</span>
-        </div>
+          <span className="text-xs px-3 py-1 rounded-full bg-accent text-white font-semibold">Start a test</span>
+        </Link>
       </div>
 
     </div>
