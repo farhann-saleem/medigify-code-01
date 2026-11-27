@@ -211,7 +211,7 @@ export default function ProfilePage() {
       {/* ── Page Header ── */}
       <div className="flex items-center justify-between mb-8">
         <div>
-          <h1 className="font-heading text-3xl md:text-4xl font-bold text-text-primary">Profile</h1>
+          <h1 className="display text-[56px] text-text-primary md:text-7xl">Profile</h1>
           <p className="text-text-secondary mt-1 text-sm">Manage your account and preferences.</p>
         </div>
         <Button
@@ -415,7 +415,7 @@ export default function ProfilePage() {
           </div>
           <p className="px-6 pb-4 mt-2 text-xs text-text-secondary">
             To update these,{' '}
-            <a href="mailto:medigifyglobal@gmail.com" className="text-accent hover:underline">contact support</a>.
+            <a href="mailto:medigifyglobal@gmail.com" className="text-text-primary underline underline-offset-4">contact support</a>.
           </p>
         </section>
 

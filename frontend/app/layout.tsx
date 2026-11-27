@@ -1,19 +1,27 @@
 import type { Metadata, Viewport } from 'next';
-import { Space_Grotesk, Inter } from 'next/font/google';
+import { Barlow_Condensed, Inter, IBM_Plex_Mono } from 'next/font/google';
 import { ThemeProvider } from '@/hooks/useTheme';
 import { UserProvider } from '@/hooks/useUser';
 import { Analytics } from '@vercel/analytics/next';
 import './globals.css';
 
-const spaceGrotesk = Space_Grotesk({
-  variable: '--font-space-grotesk',
+const display = Barlow_Condensed({
+  variable: '--font-display',
   subsets: ['latin'],
+  weight: ['600', '700'],
   display: 'swap',
 });
 
 const inter = Inter({
   variable: '--font-inter',
   subsets: ['latin'],
+  display: 'swap',
+});
+
+const mono = IBM_Plex_Mono({
+  variable: '--font-mono-face',
+  subsets: ['latin'],
+  weight: ['500'],
   display: 'swap',
 });
 
@@ -76,7 +84,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
-  themeColor: '#0B0F1A',
+  themeColor: '#172226',
 };
 
 export default function RootLayout({
@@ -87,7 +95,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${spaceGrotesk.variable} ${inter.variable}`}
+      className={`${display.variable} ${inter.variable} ${mono.variable}`}
       data-scroll-behavior="smooth"
       suppressHydrationWarning
     >

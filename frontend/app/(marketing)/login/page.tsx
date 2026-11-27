@@ -115,12 +115,12 @@ export default function LoginPage() {
   return (
     <div className="min-h-[80vh] flex flex-col justify-center py-12 sm:px-6 lg:px-8">
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
-        <h2 className="mt-6 text-center text-3xl font-heading font-bold text-text-primary tracking-tight">
+        <h2 className="mt-6 text-center display text-6xl text-text-primary">
           Welcome back
         </h2>
         <p className="mt-2 text-center text-sm text-text-secondary">
           Don&apos;t have an account?{' '}
-          <Link href="/signup" className="font-semibold text-accent hover:text-accent-hover transition-colors">
+          <Link href="/signup" className="font-semibold text-text-primary underline underline-offset-4 hover:text-text-secondary transition-colors">
             Sign up for free
           </Link>
         </p>
@@ -213,7 +213,7 @@ export default function LoginPage() {
                 type="button"
                 onClick={handleForgotPassword}
                 disabled={resettingPassword}
-                className="text-sm font-medium text-accent hover:text-accent-hover transition-colors disabled:cursor-not-allowed disabled:opacity-60"
+                className="text-sm font-medium text-text-primary underline underline-offset-4 hover:text-text-secondary transition-colors disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {resettingPassword ? 'Sending reset link...' : 'Forgot password?'}
               </button>

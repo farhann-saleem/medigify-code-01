@@ -81,7 +81,7 @@ export default function PaymentSuccessContent() {
 
       <Link
         href="/dashboard"
-        className="inline-flex items-center gap-2 px-6 py-3 rounded-xl gradient-accent hover:opacity-90 text-white font-semibold transition-all duration-200 shadow-md shadow-accent/20"
+        className="inline-flex items-center gap-2 px-6 py-3 rounded-xl gradient-accent hover:opacity-90 text-on-accent font-semibold transition-all duration-200 shadow-md shadow-accent/20"
       >
         Go to Dashboard
         <ArrowRight className="w-4 h-4" />

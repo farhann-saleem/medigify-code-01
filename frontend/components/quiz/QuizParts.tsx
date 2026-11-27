@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { hideTabsOn } from '@/components/app/appNav';
 import { CheckCircle2, X, XCircle } from 'lucide-react';
 import type { MCQ, MCQExplanation } from '@/lib/types';
-import { getDifficultyColor, getDifficultyLabel } from '@/lib/utils';
+import { getDifficultyLabel } from '@/lib/utils';
 
 type OptionKey = keyof MCQ['options'];
 
@@ -31,8 +31,8 @@ export function SessionHeader({
   return (
     <div className="mb-5">
       <div className="mb-2 flex items-center justify-between gap-3">
-        <span className="text-sm font-medium text-text-secondary tabular-nums">
-          {index + 1} / {total}
+        <span className="label-mono tabular">
+          {String(index + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
         </span>
         <div className="flex items-center gap-1">
           {right}
@@ -46,8 +46,8 @@ export function SessionHeader({
           </Link>
         </div>
       </div>
-      <div className="h-1.5 w-full rounded-full bg-border">
-        <div className="h-1.5 rounded-full bg-accent transition-all duration-300" style={{ width: `${pct}%` }} />
+      <div className="h-[3px] w-full bg-border">
+        <div className="h-[3px] bg-text-primary transition-all duration-300" style={{ width: `${pct}%` }} />
       </div>
     </div>
   );
@@ -55,21 +55,14 @@ export function SessionHeader({
 
 /* ── Question text + tags ───────────────────────────────────────────────── */
 export function QuestionStem({ question }: { question: MCQ }) {
-  const diff = question.difficulty ? getDifficultyColor(question.difficulty) : null;
   return (
     <div className="mb-5">
-      <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">
-        <span className="rounded-full border border-border bg-bg-surface px-2.5 py-1 text-text-secondary">
-          {question.subject}
-          {question.topic ? ` · ${question.topic}` : ''}
-        </span>
-        {diff && (
-          <span className={`rounded-full border px-2.5 py-1 font-medium ${diff.text} ${diff.bg} ${diff.border}`}>
-            {getDifficultyLabel(question.difficulty)}
-          </span>
-        )}
+      <div className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="label-mono">{question.subject}</span>
+        {question.topic && <span className="label-mono opacity-70">· {question.topic}</span>}
+        {question.difficulty && <span className="label-mono ml-auto">{getDifficultyLabel(question.difficulty)}</span>}
       </div>
-      <p className="text-lg font-medium leading-relaxed text-text-primary">{question.statement}</p>
+      <p className="text-[19px] font-medium leading-snug text-text-primary">{question.statement}</p>
     </div>
   );
 }
@@ -96,19 +89,19 @@ export function OptionList({
         const isSelected = selected === key;
         const isCorrect = key === question.correct_option;
 
-        let style = 'border-border bg-bg-surface hover:border-accent/40';
+        let style = 'border-border bg-bg-surface hover:border-text-secondary';
         let badge = 'border-text-secondary/60 text-text-secondary';
         if (!reveal && isSelected) {
-          style = 'border-accent bg-accent/10';
-          badge = 'border-accent bg-accent text-white';
+          style = 'border-text-primary bg-accent-soft';
+          badge = 'border-accent bg-accent text-on-accent';
         }
         if (reveal) {
           if (isCorrect) {
             style = 'border-success bg-success/10';
-            badge = 'border-success bg-success text-white';
+            badge = 'border-success bg-success text-bg-primary';
           } else if (isSelected) {
             style = 'border-error bg-error/10';
-            badge = 'border-error bg-error text-white';
+            badge = 'border-error bg-error text-bg-primary';
           } else {
             style = 'border-border bg-bg-surface opacity-60';
           }
@@ -122,7 +115,7 @@ export function OptionList({
             onClick={() => onSelect?.(key)}
             className={`flex min-h-[52px] w-full items-start gap-3 rounded-xl border p-3.5 text-left transition-colors ${style} ${onSelect ? 'cursor-pointer' : 'cursor-default'}`}
           >
-            <span className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-xs font-bold ${badge}`}>
+            <span className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border font-mono text-[11px] font-medium uppercase ${badge}`}>
               {key.toUpperCase()}
             </span>
             <span className="flex-1 text-[15px] leading-snug text-text-primary">{question.options[key]}</span>
@@ -143,24 +136,21 @@ export function Explanation({ question, selected }: { question: MCQ; selected?: 
   const others = optionKeys(question).filter((k) => k !== correct && k !== pickedWrong && exp[k]);
 
   return (
-    <div className="space-y-3 rounded-xl border border-border bg-bg-surface p-4">
+    <div className="space-y-4 rounded-2xl border border-border bg-bg-surface p-4">
       <div>
-        <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-success">
-          Correct: {correct.toUpperCase()}. {question.options[correct]}
-        </p>
+        <p className="label-mono mb-1 !text-success">Correct · {correct.toUpperCase()}</p>
+        <p className="mb-1.5 font-semibold text-text-primary">{question.options[correct]}</p>
         {exp[correct] && <p className="text-sm leading-relaxed text-text-primary">{exp[correct]}</p>}
       </div>
       {pickedWrong && exp[pickedWrong as keyof MCQExplanation] && (
         <div>
-          <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-error">
-            Your answer: {pickedWrong.toUpperCase()}
-          </p>
+          <p className="label-mono mb-1 !text-error">Your answer · {pickedWrong.toUpperCase()}</p>
           <p className="text-sm leading-relaxed text-text-secondary">{exp[pickedWrong as keyof MCQExplanation]}</p>
         </div>
       )}
       {others.length > 0 && (
         <details className="group">
-          <summary className="cursor-pointer text-xs font-semibold uppercase tracking-wider text-text-secondary">
+          <summary className="label-mono cursor-pointer">
             Why the other options are wrong
           </summary>
           <ul className="mt-2 space-y-2">
@@ -190,7 +180,7 @@ export function BottomBar({ children }: { children: React.ReactNode }) {
 
   return (
     <div
-      className={`fixed inset-x-0 z-40 border-t border-border bg-bg-surface px-4 pt-3 ${position} md:static md:z-auto md:mt-6 md:border-0 md:bg-transparent md:p-0`}
+      className={`fixed inset-x-0 z-40 border-t border-border bg-bg-primary px-4 pt-3 ${position} md:static md:z-auto md:mt-6 md:border-0 md:bg-transparent md:p-0`}
     >
       <div className="mx-auto flex max-w-2xl gap-3">{children}</div>
     </div>
@@ -213,7 +203,7 @@ export function PrimaryButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={`flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-accent px-5 font-semibold text-white transition-opacity active:opacity-90 disabled:opacity-40 ${className}`}
+      className={`btn-solid flex h-[52px] flex-1 items-center justify-center gap-2 rounded-xl px-5 font-semibold transition-colors disabled:opacity-40 ${className}`}
     >
       {children}
     </button>
@@ -236,7 +226,7 @@ export function SecondaryButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={`flex h-12 flex-1 items-center justify-center gap-2 rounded-xl border border-border bg-bg-surface px-5 font-semibold text-text-primary transition-colors hover:bg-bg-surface-hover disabled:opacity-40 ${className}`}
+      className={`flex h-[52px] flex-1 items-center justify-center gap-2 rounded-xl border border-border px-5 font-semibold text-text-primary transition-colors hover:bg-bg-surface-hover disabled:opacity-40 ${className}`}
     >
       {children}
     </button>

@@ -1,30 +1,21 @@
-import Reveal from '@/components/ui/Reveal';
-import Hero from '@/components/landing/Hero';
-import TrustBar from '@/components/landing/TrustBar';
-import HowItWorks from '@/components/landing/HowItWorks';
-import Features from '@/components/landing/Features';
 import FAQ from '@/components/landing/FAQ';
-import FinalCTA from '@/components/landing/FinalCTA';
+import {
+  EditorialHero,
+  FeatureTiles,
+  FinalCTAEditorial,
+  HowItWorksEditorial,
+  NumbersStrip,
+} from '@/components/landing/Editorial';
 
 export default function HomePage() {
   return (
     <>
-      <Hero />
-      <Reveal>
-        <TrustBar />
-      </Reveal>
-      <Reveal delay={50}>
-        <HowItWorks />
-      </Reveal>
-      <Reveal delay={50}>
-        <Features />
-      </Reveal>
-      <Reveal delay={50}>
-        <FAQ />
-      </Reveal>
-      <Reveal delay={50}>
-        <FinalCTA />
-      </Reveal>
+      <EditorialHero />
+      <NumbersStrip />
+      <HowItWorksEditorial />
+      <FeatureTiles />
+      <FAQ />
+      <FinalCTAEditorial />
 
       {/* JSON-LD Structured Data */}
       <script

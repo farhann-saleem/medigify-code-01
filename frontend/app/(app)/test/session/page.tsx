@@ -157,15 +157,15 @@ function TestRunner() {
       {/* Header: timer, progress, grid, exit */}
       <div className="mb-5 flex items-center justify-between gap-2">
         <span
-          className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold tabular-nums ${
-            lowTime ? 'bg-error/15 text-error' : 'bg-bg-surface text-text-primary'
+          className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-mono text-sm font-medium tabular-nums ${
+            lowTime ? 'border-error text-error' : 'border-border text-text-primary'
           }`}
           aria-live={lowTime ? 'polite' : 'off'}
         >
           <Clock className="h-4 w-4" /> {formatClock(remaining)}
         </span>
-        <span className="text-sm font-medium text-text-secondary tabular-nums">
-          {test.index + 1} / {total} · {answeredCount} answered
+        <span className="label-mono tabular">
+          {String(test.index + 1).padStart(2, '0')}/{String(total).padStart(2, '0')} · {answeredCount} done
         </span>
         <div className="flex items-center">
           <button
@@ -244,9 +244,9 @@ function TestRunner() {
                     key={qq.id}
                     type="button"
                     onClick={() => go(i)}
-                    className={`relative h-11 rounded-lg border text-sm font-semibold tabular-nums ${
-                      current ? 'ring-2 ring-accent' : ''
-                    } ${answered ? 'border-accent bg-accent/15 text-accent' : 'border-border text-text-secondary'}`}
+                    className={`relative h-11 rounded-lg border font-mono text-sm font-medium tabular-nums ${
+                      current ? 'ring-2 ring-text-primary ring-offset-2 ring-offset-bg-primary' : ''
+                    } ${answered ? 'btn-solid border-transparent' : 'border-border text-text-secondary'}`}
                   >
                     {i + 1}
                     {flagged && <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-warning" />}

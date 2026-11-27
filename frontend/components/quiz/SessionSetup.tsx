@@ -59,9 +59,7 @@ function Chip({
       disabled={disabled}
       aria-pressed={active}
       className={`min-h-[40px] rounded-full border px-3.5 py-2 text-sm font-medium transition-colors disabled:opacity-40 ${
-        active
-          ? 'border-accent bg-accent text-white'
-          : 'border-border bg-bg-surface text-text-primary hover:border-accent/40'
+        active ? 'btn-solid border-transparent' : 'border-border text-text-primary hover:border-text-secondary'
       }`}
     >
       {children}
@@ -71,10 +69,10 @@ function Chip({
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
-    <section className="mb-6">
+    <section className="mb-7 border-t border-border pt-4">
       <div className="mb-2.5 flex items-baseline justify-between gap-2">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-text-secondary">{title}</h2>
-        {hint && <span className="text-xs text-text-secondary">{hint}</span>}
+        <h2 className="label-mono">{title}</h2>
+        {hint && <span className="label-mono opacity-70">{hint}</span>}
       </div>
       <div className="flex flex-wrap gap-2">{children}</div>
     </section>
@@ -126,8 +124,8 @@ export default function SessionSetup({
 
   return (
     <div className="mx-auto max-w-2xl px-4 pt-6 pb-32 sm:px-6 md:pb-12">
-      <h1 className="font-heading text-2xl font-bold text-text-primary md:text-3xl">{title}</h1>
-      <p className="mt-1 mb-6 text-sm text-text-secondary">{subtitle}</p>
+      <h1 className="display text-[56px] text-text-primary md:text-7xl">{title}</h1>
+      <p className="mt-2 mb-7 max-w-md text-sm text-text-secondary">{subtitle}</p>
 
       {extra}
 

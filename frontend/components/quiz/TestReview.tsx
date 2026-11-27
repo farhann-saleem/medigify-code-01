@@ -47,27 +47,40 @@ export default function TestReview({
 
   return (
     <div className="mx-auto max-w-2xl px-4 pt-6 pb-32 sm:px-6 md:pb-12">
-      <div className="rounded-2xl border border-border bg-bg-surface p-5 text-center">
-        <p className="text-sm font-semibold uppercase tracking-wider text-text-secondary">Your score</p>
-        <p className={`mt-1 font-heading text-5xl font-bold tabular-nums ${scoreColor}`}>{pct}%</p>
-        <p className="mt-1 text-sm text-text-secondary">
-          {correct} of {answers.length} correct · {formatClock(durationSec)} min
+      <div className="border-b border-border pb-6">
+        <div className="flex items-center justify-between">
+          <p className="label-mono">Test result</p>
+          <p className="label-mono tabular">{formatClock(durationSec)} min</p>
+        </div>
+        <p className="display tabular mt-4 text-[128px] leading-[0.8] text-text-primary">
+          {pct}
+          <span className="ml-1 align-top text-4xl text-text-secondary">%</span>
         </p>
-        <div className="mt-4 grid grid-cols-3 gap-2 text-sm">
-          <div className="rounded-lg bg-success/10 py-2"><p className="font-bold text-success">{correct}</p><p className="text-xs text-text-secondary">Correct</p></div>
-          <div className="rounded-lg bg-error/10 py-2"><p className="font-bold text-error">{wrong}</p><p className="text-xs text-text-secondary">Wrong</p></div>
-          <div className="rounded-lg bg-bg-primary py-2"><p className="font-bold text-text-primary">{skipped}</p><p className="text-xs text-text-secondary">Skipped</p></div>
+        <p className="display mt-3 text-3xl text-text-primary">
+          {correct} of {answers.length} correct
+        </p>
+        <div className="mt-6 grid grid-cols-3 divide-x divide-border border-y border-border">
+          {[
+            ['Correct', correct, 'text-success'],
+            ['Wrong', wrong, 'text-error'],
+            ['Skipped', skipped, 'text-text-primary'],
+          ].map(([label, n, color]) => (
+            <div key={label as string} className="py-3 text-center">
+              <p className={`display tabular text-3xl ${color}`}>{n}</p>
+              <p className="label-mono mt-1">{label}</p>
+            </div>
+          ))}
         </div>
         {saved === 'saved' && wrong + skipped > 0 && (
-          <p className="mt-3 text-xs text-text-secondary">Wrong and skipped questions were added to your Cards.</p>
+          <p className="mt-4 text-sm text-text-secondary">Wrong and skipped questions were added to your Cards.</p>
         )}
         {saved === 'anon' && (
-          <p className="mt-3 text-xs text-text-secondary">
-            <Link href="/login" className="font-semibold text-accent">Log in</Link> to save results and build your Cards deck.
+          <p className="mt-4 text-sm text-text-secondary">
+            <Link href="/login" className="font-semibold text-text-primary underline underline-offset-4">Log in</Link> to save results and build your Cards deck.
           </p>
         )}
         {saved === 'failed' && (
-          <p className="mt-3 text-xs text-error">Your result couldn&apos;t be saved (connection problem). Your score above is correct.</p>
+          <p className="mt-4 text-sm text-error">Your result couldn&apos;t be saved (connection problem). Your score above is correct.</p>
         )}
       </div>
 
@@ -79,7 +92,7 @@ export default function TestReview({
             aria-selected={filter === t.id}
             onClick={() => setFilter(t.id)}
             className={`rounded-full border px-3.5 py-1.5 text-sm font-medium ${
-              filter === t.id ? 'border-accent bg-accent text-white' : 'border-border bg-bg-surface text-text-primary'
+              filter === t.id ? 'btn-solid border-transparent' : 'border-border text-text-primary'
             }`}
           >
             {t.label} <span className="opacity-70">{t.n}</span>
@@ -95,14 +108,14 @@ export default function TestReview({
           const statusColor = !a?.selected ? 'text-text-secondary' : a.correct ? 'text-success' : 'text-error';
           const isOpen = open === q.id;
           return (
-            <li key={q.id} className="overflow-hidden rounded-xl border border-border bg-bg-surface">
+            <li key={q.id} className="overflow-hidden rounded-2xl border border-border">
               <button
                 type="button"
                 onClick={() => setOpen(isOpen ? null : q.id)}
                 aria-expanded={isOpen}
                 className="flex w-full items-start gap-3 p-4 text-left"
               >
-                <span className="mt-0.5 w-6 shrink-0 text-sm font-semibold tabular-nums text-text-secondary">{n}</span>
+                <span className="label-mono tabular mt-1 w-6 shrink-0">{String(n).padStart(2, '0')}</span>
                 <span className="flex-1">
                   <span className="line-clamp-2 text-[15px] text-text-primary">{q.statement}</span>
                   <span className={`mt-1 flex items-center gap-2 text-xs font-semibold ${statusColor}`}>

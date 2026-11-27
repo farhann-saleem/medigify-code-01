@@ -21,7 +21,7 @@ export default function FAQ() {
           <div className="inline-block mt-1">
             <Link
               href="/pwa-guide"
-              className="text-accent hover:text-accent-hover font-medium transition-colors"
+              className="text-text-primary underline underline-offset-4 hover:text-text-secondary font-medium transition-colors"
             >
               Learn more
             </Link>
@@ -32,7 +32,7 @@ export default function FAQ() {
     {
       question: 'How do flashcards work?',
       answer:
-        "Tap 'Add to Flashcards' on any question. We use the SM-2 spaced-repetition algorithm to schedule your reviews at the optimal time for long-term memory.",
+        "Every question you get wrong is added to your Cards automatically, and you can add any question yourself. Spaced repetition brings each card back right before you would forget it.",
     },
     {
       question: 'I found a mistake in a question.',
@@ -47,15 +47,17 @@ export default function FAQ() {
   ];
 
   return (
-    <section id="faq" className="py-16 md:py-24" aria-labelledby="faq-heading">
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
+    <section id="faq" className="border-t border-border py-16 md:py-24" aria-labelledby="faq-heading">
+      <div className="mx-auto grid max-w-6xl gap-8 px-4 sm:px-6 md:grid-cols-[1fr_1.4fr]">
         <h2
           id="faq-heading"
-          className="font-heading text-3xl md:text-4xl font-bold text-center text-text-primary"
+          className="display text-5xl md:text-7xl text-text-primary"
         >
-          Frequently Asked Questions
+          Questions,
+          <br />
+          answered.
         </h2>
-        <div className="mt-12">
+        <div>
           <Accordion items={faqItems} />
         </div>
       </div>

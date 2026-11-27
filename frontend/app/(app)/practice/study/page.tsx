@@ -9,11 +9,12 @@ import {
   BottomBar,
   Explanation,
   PrimaryButton,
-  QuestionStem,
   SecondaryButton,
   SessionHeader,
 } from '@/components/quiz/QuizParts';
 import { pickPracticeQuestions } from '@/lib/questions';
+import OrbitDeck from '@/components/quiz/OrbitDeck';
+import { CardBack, CardFront, CardPeek } from '@/components/quiz/FlashFaces';
 import { addToCards } from '@/lib/cards';
 import { useUser } from '@/hooks/useUser';
 import type { MCQ } from '@/lib/types';
@@ -107,35 +108,29 @@ function StudyDeck() {
   };
 
   return (
-    <div className="mx-auto max-w-2xl px-4 pt-4 pb-32 sm:px-6 md:pb-12">
+    <div className="mx-auto max-w-xl px-4 pt-4 pb-32 sm:px-6 md:pb-12">
       <SessionHeader index={index} total={cards.length} exitHref="/practice" />
 
-      <div className="rounded-2xl border border-border bg-bg-surface p-5">
-        <QuestionStem question={card} />
-        {!flipped ? (
-          <ul className="space-y-1.5 text-[15px] text-text-secondary">
-            {(Object.keys(card.options) as (keyof MCQ['options'])[])
-              .filter((k) => card.options[k])
-              .map((k) => (
-                <li key={k}>
-                  <span className="font-semibold text-text-primary">{k.toUpperCase()}.</span> {card.options[k]}
-                </li>
-              ))}
-          </ul>
-        ) : (
-          <div className="mt-1 rounded-xl bg-success/10 p-4">
-            <p className="text-xs font-semibold uppercase tracking-wider text-success">Answer</p>
-            <p className="mt-1 text-lg font-semibold text-text-primary">
-              {card.correct_option.toUpperCase()}. {card.options[card.correct_option]}
-            </p>
-          </div>
-        )}
+      <div className="pt-8">
+        <OrbitDeck
+          items={cards}
+          index={index}
+          flipped={flipped}
+          onFlip={() => setFlipped(true)}
+          onSwipe={(dir) => next(dir === 'right')}
+          renderFront={(c) => <CardFront q={c} position={index + 1} total={cards.length} />}
+          renderBack={(c) => <CardBack q={c} />}
+          renderPeek={(c) => <CardPeek q={c} />}
+        />
       </div>
 
       {flipped && (
-        <div className="mt-4">
-          <Explanation question={card} />
-        </div>
+        <details className="mt-5 rounded-2xl border border-border p-4">
+          <summary className="label-mono cursor-pointer">Why the other options are wrong</summary>
+          <div className="mt-3">
+            <Explanation question={card} />
+          </div>
+        </details>
       )}
 
       <BottomBar>
@@ -146,7 +141,7 @@ function StudyDeck() {
         ) : (
           <>
             <SecondaryButton onClick={() => next(false)}>
-              <RotateCcw className="h-4 w-4" /> Review again
+              <RotateCcw className="h-4 w-4" /> Again
             </SecondaryButton>
             <PrimaryButton onClick={() => next(true)}>
               <Check className="h-5 w-5" /> Got it

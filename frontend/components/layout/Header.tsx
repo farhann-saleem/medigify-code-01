@@ -5,16 +5,15 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Menu, X, LogOut, User, BookOpen, Zap, Bookmark, CreditCard } from 'lucide-react';
 import ThemeToggle from '@/components/ui/ThemeToggle';
+import Wordmark from '@/components/brand/Wordmark';
 import Button from '@/components/ui/Button';
 import { createClient } from '@/lib/supabase/client';
 import { useUser } from '@/hooks/useUser';
 
-function Logo({ isLoggedIn }: { isLoggedIn: boolean }) {
+function Logo() {
   return (
-    <Link href="/" className="flex items-center shrink-0 cursor-pointer hover:opacity-80 transition-opacity duration-200">
-      <span className="font-heading font-bold text-xl text-text-primary tracking-tight">
-        Medi<span className="gradient-text">gify</span>
-      </span>
+    <Link href="/" aria-label="Medigify home" className="shrink-0">
+      <Wordmark className="text-[22px]" />
     </Link>
   );
 }
@@ -53,9 +52,9 @@ export default function Header() {
         : 'bg-bg-primary border-b border-transparent'
     }`}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-14 md:h-16">
+        <div className="flex items-center justify-between h-14">
           {/* Logo */}
-          <Logo isLoggedIn={isLoggedIn} />
+          <Logo />
 
           {/* Desktop Nav — Not logged in */}
           {!isLoggedIn && (
@@ -64,7 +63,7 @@ export default function Header() {
                 <Link
                   key={link.href}
                   href={link.href}
-                  className="text-text-secondary hover:text-text-primary transition-colors duration-200 text-sm font-medium relative after:absolute after:bottom-0 after:left-0 after:w-0 after:h-[2px] after:bg-accent after:transition-all after:duration-200 hover:after:w-full"
+                  className="text-text-secondary hover:text-text-primary transition-colors duration-200 text-sm font-medium relative after:absolute after:bottom-0 after:left-0 after:w-0 after:h-[2px] after:bg-text-primary after:transition-all after:duration-200 hover:after:w-full"
                 >
                   {link.label}
                 </Link>
@@ -91,7 +90,7 @@ export default function Header() {
                 Pricing
               </Link>
               {!isPremium && (
-                <Link href="/pricing" className="text-accent hover:text-accent-hover transition-colors duration-200 text-sm font-medium flex items-center gap-1.5">
+                <Link href="/pricing" className="text-text-primary underline underline-offset-4 hover:text-text-secondary transition-colors duration-200 text-sm font-medium flex items-center gap-1.5">
                   <Zap className="w-4 h-4" />
                   {isPro ? 'Get Premium' : 'Upgrade'}
                 </Link>
@@ -105,7 +104,7 @@ export default function Header() {
             {isLoggedIn ? (
               <div className="flex items-center gap-2">
                 {isPro && (
-                  <span className="hidden lg:flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full gradient-accent text-white tracking-widest uppercase">
+                  <span className="hidden lg:flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full gradient-accent text-on-accent tracking-widest uppercase">
                     <Zap className="w-3 h-3" /> {isPremium ? 'Premium' : 'Pro'}
                   </span>
                 )}

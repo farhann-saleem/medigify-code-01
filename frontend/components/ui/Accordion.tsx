@@ -22,22 +22,20 @@ export default function Accordion({ items }: AccordionProps) {
   };
 
   return (
-    <div className="space-y-3">
+    <div className="border-t border-border">
       {items.map((item, index) => {
         const isOpen = openIndex === index;
         return (
           <div
             key={index}
-            className={`border rounded-xl overflow-hidden transition-colors duration-200 ${
-              isOpen ? 'border-accent/30 bg-bg-surface' : 'border-border hover:border-border/80'
-            }`}
+            className="border-b border-border overflow-hidden"
           >
             <button
               onClick={() => toggle(index)}
-              className="w-full flex items-center justify-between p-4 md:p-5 text-left min-h-[48px] hover:bg-bg-surface-hover/50 transition-colors duration-200"
+              className="w-full flex items-center justify-between py-5 text-left min-h-[48px]"
               aria-expanded={isOpen}
             >
-              <span className="font-body font-medium text-text-primary pr-4 text-sm md:text-base">
+              <span className="font-body font-medium text-text-primary pr-4 text-base md:text-lg">
                 {item.question}
               </span>
               <ChevronDown
@@ -51,7 +49,7 @@ export default function Accordion({ items }: AccordionProps) {
                 isOpen ? 'max-h-96 opacity-100' : 'max-h-0 opacity-0'
               }`}
             >
-              <div className="px-4 pb-4 md:px-5 md:pb-5 text-text-secondary leading-relaxed text-sm">
+              <div className="pb-5 pr-8 text-text-secondary leading-relaxed text-[15px]">
                 {item.answer}
               </div>
             </div>

@@ -8,11 +8,12 @@ import { useUser } from '@/hooks/useUser';
 import { fetchFlashcardQuestions } from '@/lib/questions';
 import { isDue, removeCard, reviewCard, type CardRow } from '@/lib/cards';
 import type { MCQ } from '@/lib/types';
+import OrbitDeck from '@/components/quiz/OrbitDeck';
+import { CardBack, CardFront, CardPeek } from '@/components/quiz/FlashFaces';
 import {
   BottomBar,
   Explanation,
   PrimaryButton,
-  QuestionStem,
   SecondaryButton,
   SessionHeader,
 } from '@/components/quiz/QuizParts';
@@ -66,33 +67,27 @@ function Review({
   };
 
   return (
-    <div className="mx-auto max-w-2xl px-4 pt-4 pb-32 sm:px-6 md:pb-12">
+    <div className="mx-auto max-w-xl px-4 pt-4 pb-32 sm:px-6 md:pb-12">
       <SessionHeader index={index} total={playable.length} exitHref="/flashcards" onExit={onDone} />
-      <div className="rounded-2xl border border-border bg-bg-surface p-5">
-        <QuestionStem question={q} />
-        {!flipped ? (
-          <ul className="space-y-1.5 text-[15px] text-text-secondary">
-            {(Object.keys(q.options) as (keyof MCQ['options'])[])
-              .filter((k) => q.options[k])
-              .map((k) => (
-                <li key={k}>
-                  <span className="font-semibold text-text-primary">{k.toUpperCase()}.</span> {q.options[k]}
-                </li>
-              ))}
-          </ul>
-        ) : (
-          <div className="mt-1 rounded-xl bg-success/10 p-4">
-            <p className="text-xs font-semibold uppercase tracking-wider text-success">Answer</p>
-            <p className="mt-1 text-lg font-semibold text-text-primary">
-              {q.correct_option.toUpperCase()}. {q.options[q.correct_option]}
-            </p>
-          </div>
-        )}
+      <div className="pt-8">
+        <OrbitDeck
+          items={playable}
+          index={index}
+          flipped={flipped}
+          onFlip={() => setFlipped(true)}
+          onSwipe={(dir) => void answer(dir === 'right')}
+          renderFront={(c) => <CardFront q={questions.get(c.question_id)!} position={index + 1} total={playable.length} />}
+          renderBack={(c) => <CardBack q={questions.get(c.question_id)!} />}
+          renderPeek={(c) => <CardPeek q={questions.get(c.question_id)!} />}
+        />
       </div>
       {flipped && (
-        <div className="mt-4">
-          <Explanation question={q} />
-        </div>
+        <details className="mt-5 rounded-2xl border border-border p-4">
+          <summary className="label-mono cursor-pointer">Why the other options are wrong</summary>
+          <div className="mt-3">
+            <Explanation question={q} />
+          </div>
+        </details>
       )}
       <BottomBar>
         {!flipped ? (
@@ -102,7 +97,7 @@ function Review({
         ) : (
           <>
             <SecondaryButton onClick={() => void answer(false)}>
-              <RotateCcw className="h-4 w-4" /> Review again
+              <RotateCcw className="h-4 w-4" /> Again
             </SecondaryButton>
             <PrimaryButton onClick={() => void answer(true)}>
               <Check className="h-5 w-5" /> Got it
@@ -173,8 +168,8 @@ export default function CardsPage() {
 
   return (
     <div className="mx-auto max-w-2xl px-4 pt-6 pb-32 sm:px-6 md:pb-12">
-      <h1 className="font-heading text-2xl font-bold text-text-primary md:text-3xl">Cards</h1>
-      <p className="mt-1 mb-5 text-sm text-text-secondary">
+      <h1 className="display text-[56px] text-text-primary md:text-7xl">Cards</h1>
+      <p className="mt-2 mb-6 max-w-md text-sm text-text-secondary">
         Questions you got wrong land here automatically. Add any question yourself with “Add to Cards”.
       </p>
 
@@ -182,23 +177,21 @@ export default function CardsPage() {
         <p role="alert" className="mb-4 rounded-lg border border-error/30 bg-error/10 px-4 py-3 text-sm text-error">{error}</p>
       )}
 
-      <div className="mb-5 grid grid-cols-3 gap-2">
-        <div className="rounded-xl border border-border bg-bg-surface p-3">
-          <p className="text-2xl font-bold tabular-nums text-accent">{due.length}</p>
-          <p className="text-xs text-text-secondary">Due today</p>
-        </div>
-        <div className="rounded-xl border border-border bg-bg-surface p-3">
-          <p className="text-2xl font-bold tabular-nums text-text-primary">{wrongCount}</p>
-          <p className="text-xs text-text-secondary">From mistakes</p>
-        </div>
-        <div className="rounded-xl border border-border bg-bg-surface p-3">
-          <p className="text-2xl font-bold tabular-nums text-text-primary">{savedCount}</p>
-          <p className="text-xs text-text-secondary">Saved by you</p>
-        </div>
+      <div className="mb-6 grid grid-cols-3 divide-x divide-border border-y border-border">
+        {[
+          ['Due today', due.length],
+          ['Mistakes', wrongCount],
+          ['Saved', savedCount],
+        ].map(([label, n]) => (
+          <div key={label as string} className="py-4 text-center">
+            <p className="display tabular text-5xl text-text-primary">{n}</p>
+            <p className="label-mono mt-1">{label}</p>
+          </div>
+        ))}
       </div>
 
       {cards.length === 0 ? (
-        <div className="rounded-2xl border border-border bg-bg-surface p-8 text-center">
+        <div className="rounded-2xl border border-border p-8 text-center">
           <Layers className="mx-auto mb-3 h-8 w-8 text-text-secondary" />
           <p className="font-semibold text-text-primary">No cards yet</p>
           <p className="mx-auto mt-1 max-w-xs text-sm text-text-secondary">
@@ -206,7 +199,7 @@ export default function CardsPage() {
           </p>
           <div className="mt-5 flex justify-center gap-3">
             <Link href="/practice" className="rounded-xl border border-border px-4 py-2.5 text-sm font-semibold text-text-primary">Practice</Link>
-            <Link href="/test" className="rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white">Take a test</Link>
+            <Link href="/test" className="btn-solid rounded-xl px-4 py-2.5 text-sm font-semibold">Take a test</Link>
           </div>
         </div>
       ) : (
@@ -223,7 +216,7 @@ export default function CardsPage() {
                 aria-selected={filter === id}
                 onClick={() => setFilter(id)}
                 className={`rounded-full border px-3.5 py-1.5 text-sm font-medium ${
-                  filter === id ? 'border-accent bg-accent text-white' : 'border-border bg-bg-surface text-text-primary'
+                  filter === id ? 'btn-solid border-transparent' : 'border-border text-text-primary'
                 }`}
               >
                 {label} <span className="opacity-70">{n}</span>
@@ -231,11 +224,11 @@ export default function CardsPage() {
             ))}
           </div>
 
-          <ul className="space-y-2">
+          <ul className="border-t border-border">
             {shown.map((c) => {
               const q = questions.get(c.question_id);
               return (
-                <li key={c.id} className="flex items-start gap-3 rounded-xl border border-border bg-bg-surface p-4">
+                <li key={c.id} className="flex items-start gap-3 border-b border-border py-4">
                   {c.source === 'wrong' ? (
                     <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-error" aria-label="From a mistake" />
                   ) : (

@@ -4,19 +4,10 @@ import { useState } from 'react';
 import Link from 'next/link';
 import {
   Check, Shield, FlaskConical, BarChart3,
-  Tag, Loader2, Sparkles, ShoppingCart,
-} from 'lucide-react';
+  Tag, Loader2, } from 'lucide-react';
 import { MODULES, PRICES, isEarlyBird, getEffectivePrice, calculateTotal, getDaysRemaining } from '@/lib/pricing';
 import { useUserPlan } from '@/hooks/useUserPlan';
 import SubscribeButton from './SubscribeButton';
-
-const MODULE_ICONS: Record<string, string> = {
-  'Cardiovascular Module': '\u2764\uFE0F',
-  'Foundation Module': '\uD83E\uDDEC',
-  'Hematopoietic and Lymphatic Module': '\uD83E\uDE78',
-  'Musculoskeletal Module': '\uD83E\uDDB4',
-  'Respiratory Module': '\uD83E\uDEC1',
-};
 
 export default function PricingPage() {
   const { purchasedModules, modulesExpiry, isLoading } = useUserPlan();
@@ -91,22 +82,26 @@ export default function PricingPage() {
   const totalSavings = savingsPerModule * selectedModules.length;
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-24">
+    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-10 md:py-16">
       {/* Header */}
-      <div className="text-center mb-6">
-        <h1 className="font-heading text-4xl md:text-5xl font-bold text-text-primary tracking-tight mb-4">
-          Unlock Your Modules
+      <div className="mb-10">
+        <div className="flex items-center justify-between border-b border-border pb-3">
+          <span className="label-mono">Pricing</span>
+          <span className="label-mono">Rs {effectivePrice} / module · 1 year</span>
+        </div>
+        <h1 className="display mt-8 text-[64px] text-text-primary md:text-8xl">
+          Unlock
+          <br />
+          your modules.
         </h1>
-        <p className="text-text-secondary text-lg max-w-xl mx-auto">
-          Pick the modules you need. Pay once, practice unlimited.
-        </p>
+        <p className="mt-4 max-w-md text-text-secondary">Pick what you need. Pay once, practise unlimited for a year.</p>
       </div>
 
       {/* Early Bird Banner */}
       {earlyBird && (
-        <div className="max-w-2xl mx-auto mb-10 rounded-xl border border-warning/30 bg-warning/5 p-4 text-center">
+        <div className="mb-10 rounded-xl border border-warning/30 bg-warning/5 p-4 text-center">
           <div className="flex items-center justify-center gap-2 mb-1">
-            <Sparkles className="w-5 h-5 text-warning" />
+            
             <span className="font-heading font-semibold text-text-primary">Early Bird Pricing Active</span>
           </div>
           <p className="text-sm text-text-secondary">
@@ -117,15 +112,13 @@ export default function PricingPage() {
       )}
 
       {/* Module Grid */}
-      <div className="max-w-3xl mx-auto mb-8">
+      <div className="mb-8">
         <div className="flex items-center justify-between mb-4">
-          <h2 className="font-heading text-lg font-semibold text-text-primary">
-            Select Modules
-          </h2>
+          <h2 className="label-mono">Select modules</h2>
           {purchasedModules.length < MODULES.length && (
             <button
               onClick={selectAll}
-              className="text-sm text-accent hover:underline cursor-pointer"
+              className="label-mono !text-text-primary underline underline-offset-4 cursor-pointer"
             >
               Select all available
             </button>
@@ -137,59 +130,52 @@ export default function PricingPage() {
             <div className="w-8 h-8 border-2 border-accent border-t-transparent rounded-full animate-spin" />
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {MODULES.map((mod) => {
+          <ul className="border-t border-border">
+            {MODULES.map((mod, i) => {
               const owned = purchasedModules.includes(mod.id);
               const isSelected = selected.has(mod.id);
-              const icon = MODULE_ICONS[mod.id] || '';
               const expiryDate = modulesExpiry[mod.id];
               const daysLeft = expiryDate ? getDaysRemaining(expiryDate) : null;
 
               return (
-                <button
-                  key={mod.id}
-                  onClick={() => !owned && toggleModule(mod.id)}
-                  disabled={owned}
-                  className={`relative rounded-xl border-2 p-5 text-left transition-all duration-200 ${
-                    owned
-                      ? 'border-success/30 bg-success/5 cursor-default'
-                      : isSelected
-                      ? 'border-accent bg-accent/5 shadow-md shadow-accent/10 cursor-pointer'
-                      : 'border-border bg-bg-surface hover:border-accent/30 hover:bg-bg-surface-hover cursor-pointer'
-                  }`}
-                >
-                  {owned && (
-                    <span className="absolute top-3 right-3 flex items-center gap-1 text-xs font-bold text-success bg-success/10 px-2 py-0.5 rounded-full">
-                      <Check className="w-3 h-3" /> Owned
+                <li key={mod.id} className="border-b border-border">
+                  <button
+                    onClick={() => !owned && toggleModule(mod.id)}
+                    disabled={owned}
+                    aria-pressed={isSelected}
+                    className={`flex w-full items-center gap-4 py-4 text-left ${owned ? 'cursor-default' : 'cursor-pointer'}`}
+                  >
+                    <span className="label-mono w-6">{String(i + 1).padStart(2, '0')}</span>
+                    <span className="flex-1">
+                      <span className="display block text-2xl text-text-primary md:text-3xl">{mod.label}</span>
+                      {owned && daysLeft !== null && (
+                        <span className={`label-mono ${daysLeft <= 30 ? '!text-warning' : ''}`}>Owned · {daysLeft} days left</span>
+                      )}
                     </span>
-                  )}
-                  {isSelected && !owned && (
-                    <span className="absolute top-3 right-3 w-5 h-5 rounded-full bg-accent flex items-center justify-center">
-                      <Check className="w-3 h-3 text-white" />
-                    </span>
-                  )}
-                  <span className="text-2xl mb-2 block">{icon}</span>
-                  <h3 className="font-heading font-semibold text-text-primary text-sm">
-                    {mod.label}
-                  </h3>
-                  {owned && daysLeft !== null ? (
-                    <p className={`text-xs mt-1 ${daysLeft <= 30 ? 'text-warning font-medium' : 'text-text-secondary'}`}>
-                      {daysLeft} days remaining
-                    </p>
-                  ) : !owned ? (
-                    <p className="text-xs text-text-secondary mt-1">
-                      Rs {effectivePrice}
-                    </p>
-                  ) : null}
-                </button>
+                    {owned ? (
+                      <span className="label-mono !text-success">Owned</span>
+                    ) : (
+                      <>
+                        <span className="tabular text-sm text-text-secondary">Rs {effectivePrice}</span>
+                        <span
+                          className={`flex h-6 w-6 items-center justify-center rounded-md border ${
+                            isSelected ? 'btn-solid border-transparent' : 'border-text-secondary/50'
+                          }`}
+                        >
+                          {isSelected && <Check className="h-4 w-4" />}
+                        </span>
+                      </>
+                    )}
+                  </button>
+                </li>
               );
             })}
-          </div>
+          </ul>
         )}
       </div>
 
       {/* Promo Code Section */}
-      <div className="max-w-3xl mx-auto mb-8">
+      <div className="mb-8">
         <div className="bg-bg-surface border border-border rounded-xl p-5">
           <div className="flex items-center gap-2 mb-3">
             <Tag className="w-4 h-4 text-text-secondary" />
@@ -241,12 +227,12 @@ export default function PricingPage() {
 
       {/* Sticky Checkout Bar */}
       {selectedModules.length > 0 && (
-        <div className="max-w-3xl mx-auto mb-10">
-          <div className="bg-bg-surface border-2 border-accent/30 rounded-2xl p-6 shadow-lg shadow-accent/5">
+        <div className="mb-10">
+          <div className="rounded-2xl border border-text-primary p-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
               <div>
                 <div className="flex items-center gap-2 mb-1">
-                  <ShoppingCart className="w-4 h-4 text-accent" />
+                  
                   <span className="font-heading font-semibold text-text-primary">
                     {selectedModules.length} module{selectedModules.length > 1 ? 's' : ''} selected
                   </span>
@@ -275,13 +261,13 @@ export default function PricingPage() {
 
       {/* Free tier info */}
       {purchasedModules.length === 0 && selectedModules.length === 0 && (
-        <div className="max-w-3xl mx-auto mb-10 text-center">
+        <div className="mb-10 text-center">
           <div className="bg-bg-surface border border-border rounded-xl p-6">
             <p className="text-text-secondary text-sm mb-3">
               Already using Medigify for free? You get <span className="font-semibold text-text-primary">5 MCQs per subject</span> per session.
               Unlock modules for unlimited access.
             </p>
-            <Link href="/signup" className="text-accent text-sm font-medium hover:underline">
+            <Link href="/signup" className="text-text-primary text-sm font-semibold underline underline-offset-4">
               Create a free account
             </Link>
           </div>
@@ -289,19 +275,19 @@ export default function PricingPage() {
       )}
 
       {/* Trust bar */}
-      <div className="max-w-3xl mx-auto border-t border-border pt-12 grid grid-cols-1 sm:grid-cols-3 gap-8 text-center">
+      <div className="border-t border-border pt-12 grid grid-cols-1 sm:grid-cols-3 gap-8 text-center">
         <div className="flex flex-col items-center gap-2">
-          <Shield className="w-7 h-7 text-accent" />
+          <Shield className="w-6 h-6 text-text-primary" />
           <h3 className="font-heading font-semibold text-text-primary">Secure & Private</h3>
           <p className="text-text-secondary text-sm">Your data is fully encrypted and securely stored, ensuring complete privacy and protection</p>
         </div>
         <div className="flex flex-col items-center gap-2">
-          <FlaskConical className="w-7 h-7 text-accent" />
+          <FlaskConical className="w-6 h-6 text-text-primary" />
           <h3 className="font-heading font-semibold text-text-primary">Exam-Focused</h3>
           <p className="text-text-secondary text-sm">Carefully curated, high-yield questions designed specifically according to UHS exam patterns, helping you study smarter</p>
         </div>
         <div className="flex flex-col items-center gap-2">
-          <BarChart3 className="w-7 h-7 text-accent" />
+          <BarChart3 className="w-6 h-6 text-text-primary" />
           <h3 className="font-heading font-semibold text-text-primary">Track Progress</h3>
           <p className="text-text-secondary text-sm">Get detailed insights into your performance, identify weak areas, and continuously improve with a clear, data-driven view.</p>
         </div>

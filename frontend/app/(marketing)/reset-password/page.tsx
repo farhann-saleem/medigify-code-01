@@ -94,7 +94,7 @@ export default function ResetPasswordPage() {
   return (
     <div className="min-h-[80vh] flex flex-col justify-center py-12 sm:px-6 lg:px-8">
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
-        <h1 className="text-center text-3xl font-heading font-bold text-text-primary tracking-tight">
+        <h1 className="text-center display text-6xl text-text-primary">
           Reset your password
         </h1>
         <p className="mt-2 text-center text-sm text-text-secondary">

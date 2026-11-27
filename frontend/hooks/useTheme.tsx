@@ -37,7 +37,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     // Match the phone status bar / browser chrome to the app background.
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', theme === 'light' ? '#F7FAFC' : '#0B0F1A');
+      ?.setAttribute('content', theme === 'light' ? '#E9E5D8' : '#172226');
   }, [theme, mounted]);
 
   const toggleTheme = useCallback(() => {

@@ -70,7 +70,7 @@ export default function Features() {
                         {' '}
                         <Link
                           href={feature.link.href}
-                          className="text-accent hover:text-accent-hover font-medium transition-colors inline-block"
+                          className="text-text-primary underline underline-offset-4 hover:text-text-secondary font-medium transition-colors inline-block"
                         >
                           {feature.link.label} &rarr;
                         </Link>

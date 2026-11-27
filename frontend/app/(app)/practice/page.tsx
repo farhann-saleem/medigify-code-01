@@ -43,13 +43,13 @@ export default function PracticePage() {
                 role="radio"
                 aria-checked={active}
                 onClick={() => setMode(id)}
-                className={`rounded-xl border p-3.5 text-left transition-colors ${
-                  active ? 'border-accent bg-accent/10' : 'border-border bg-bg-surface hover:border-accent/40'
+                className={`rounded-2xl border p-4 text-left transition-colors ${
+                  active ? 'btn-solid border-transparent' : 'border-border hover:border-text-secondary'
                 }`}
               >
-                <Icon className={`mb-2 h-5 w-5 ${active ? 'text-accent' : 'text-text-secondary'}`} />
-                <p className="text-sm font-semibold text-text-primary">{label}</p>
-                <p className="mt-0.5 text-xs leading-snug text-text-secondary">{desc}</p>
+                <Icon className="mb-6 h-5 w-5 opacity-80" />
+                <p className="display text-2xl">{label}</p>
+                <p className={`mt-1 text-xs leading-snug ${active ? 'opacity-70' : 'text-text-secondary'}`}>{desc}</p>
               </button>
             );
           })}

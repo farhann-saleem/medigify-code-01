@@ -13,10 +13,8 @@ export default function Card({
 }: CardProps) {
   return (
     <div
-      className={`bg-bg-surface border border-border rounded-xl p-6 ${
-        hoverable
-          ? 'card-hover gradient-border hover:border-transparent'
-          : ''
+      className={`bg-bg-surface border border-border rounded-2xl p-6 ${
+        hoverable ? 'card-hover' : ''
       } ${className}`}
     >
       {children}

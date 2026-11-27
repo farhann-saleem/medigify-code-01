@@ -3,7 +3,7 @@
 import { Suspense, useState, useEffect } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { CheckCircle2, XCircle, ChevronRight, RotateCcw, Home, Bookmark, LayoutDashboard, Loader2, X } from 'lucide-react';
+import { CheckCircle2, ChevronRight, RotateCcw, Home, Bookmark, LayoutDashboard, Loader2 } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import { MCQ, Answer } from '@/lib/types';
 import {
@@ -12,13 +12,12 @@ import {
   getSubjectBreakdown,
   getScoreColor,
   getOptionLabel,
-  getDifficultyLabel,
-  getDifficultyColor,
 } from '@/lib/utils';
 import { usePracticeSession } from '@/hooks/usePracticeSession';
 import { useUserPlan } from '@/hooks/useUserPlan';
 import { createClient, getSessionUser } from '@/lib/supabase/client';
 import PaywallBanner from '@/components/ui/PaywallBanner';
+import { BottomBar, Explanation, OptionList, PrimaryButton, QuestionStem, SessionHeader } from '@/components/quiz/QuizParts';
 import { pickPracticeQuestions } from '@/lib/questions';
 import { loadPracticeSession, clearPracticeSession, type SavedPracticeSession } from '@/lib/practiceStorage';
 
@@ -251,9 +250,6 @@ function PracticeSessionStage({
     );
   }
 
-  const optionKeys = Object.keys(currentQuestion.options) as Array<
-    keyof typeof currentQuestion.options
-  >;
   const currentQuestionSaved = savedFlashcardIds.has(currentQuestion.id);
 
   const handleSaveFlashcard = async () => {
@@ -306,188 +302,56 @@ function PracticeSessionStage({
 
   return (
     <div className="max-w-2xl mx-auto px-4 sm:px-6 pt-4 pb-28 md:py-10">
-      {/* Progress Bar */}
-      <div className="mb-6">
-        <div className="flex justify-between items-center mb-2">
-          <span className="text-sm text-text-secondary">
-            Question {session.currentIndex + 1} of {session.questions.length}
-          </span>
-          <Link
-            href="/practice"
-            onClick={clearSavedSession}
-            aria-label="End practice session"
-            className="-mr-2 flex h-10 w-10 items-center justify-center rounded-full text-text-secondary hover:bg-bg-surface-hover hover:text-text-primary"
-          >
-            <X className="h-5 w-5" />
-          </Link>
-        </div>
-        <div className="w-full bg-border rounded-full h-1.5">
-          <div
-            className="h-1.5 gradient-accent rounded-full transition-all duration-500"
-            style={{
-              width: `${((session.currentIndex + 1) / session.questions.length) * 100}%`,
-            }}
-          />
-        </div>
-      </div>
+      <SessionHeader
+        index={session.currentIndex}
+        total={session.questions.length}
+        exitHref="/practice"
+        onExit={clearSavedSession}
+      />
 
-      {/* Question Card */}
-      <div className="bg-bg-surface border border-border rounded-xl p-5 md:p-6 mb-6">
-        <p className="text-text-primary text-lg leading-relaxed font-medium">
-          {currentQuestion.statement}
-        </p>
-        <div className="flex flex-wrap items-center gap-2 mt-3">
-          {currentQuestion.difficulty && (
-            <span className={`inline-flex items-center text-xs font-medium px-2.5 py-1 rounded-full border ${getDifficultyColor(currentQuestion.difficulty).text} ${getDifficultyColor(currentQuestion.difficulty).bg} ${getDifficultyColor(currentQuestion.difficulty).border}`}>
-              {getDifficultyLabel(currentQuestion.difficulty)}
-            </span>
-          )}
-          <span className="inline-flex items-center text-xs text-text-secondary bg-bg-primary border border-border px-2.5 py-1 rounded-full">
-            {currentQuestion.module && `${currentQuestion.module} · `}{currentQuestion.subject}{currentQuestion.topic && ` · ${currentQuestion.topic}`}
-          </span>
-        </div>
-      </div>
+      <QuestionStem question={currentQuestion} />
+      <OptionList
+        question={currentQuestion}
+        selected={currentAnswer?.selectedOption}
+        reveal={hasAnswered}
+        onSelect={hasAnswered ? undefined : selectAnswer}
+      />
 
-      {/* Options */}
-      <div className="space-y-3 mb-6">
-        {optionKeys.map((key) => {
-          const isSelected = currentAnswer?.selectedOption === key;
-          const isCorrect = key === currentQuestion.correct_option;
-          const optionText = currentQuestion.options[key];
-
-          let optionStyle = 'border-border bg-bg-surface hover:bg-bg-surface-hover hover:border-accent/30';
-
-          if (hasAnswered) {
-            if (isCorrect) {
-              optionStyle = 'border-success bg-success/10';
-            } else if (isSelected && !isCorrect) {
-              optionStyle = 'border-error bg-error/10';
-            } else {
-              optionStyle = 'border-border bg-bg-surface opacity-50';
-            }
-          }
-
-          return (
+      {hasAnswered && (
+        <div className="mt-5 animate-slideDown space-y-3">
+          <p className={`display text-3xl ${currentAnswer?.isCorrect ? 'text-success' : 'text-error'}`}>
+            {currentAnswer?.isCorrect ? 'Correct.' : 'Not quite.'}
+          </p>
+          <Explanation question={currentQuestion} selected={currentAnswer?.selectedOption} />
+          <div className="flex items-center justify-between gap-3">
             <button
-              key={key}
-              onClick={() => selectAnswer(key)}
-              disabled={hasAnswered}
-              className={`w-full p-4 rounded-xl border text-left transition-all duration-200 min-h-[48px] flex items-start gap-3 ${optionStyle} ${
-                !hasAnswered ? 'cursor-pointer' : 'cursor-default'
+              onClick={handleSaveFlashcard}
+              disabled={currentQuestionSaved || savingFlashcardId === currentQuestion.id}
+              className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-sm font-medium ${
+                currentQuestionSaved ? 'border-success text-success' : 'border-border text-text-primary hover:border-text-secondary'
               }`}
             >
-              <span
-                className={`shrink-0 w-6 h-6 rounded-full border flex items-center justify-center text-xs font-bold ${
-                  hasAnswered && isCorrect
-                    ? 'border-success text-success'
-                    : hasAnswered && isSelected
-                    ? 'border-error text-error'
-                    : 'border-text-secondary text-text-secondary'
-                }`}
-              >
-                {getOptionLabel(key)}
-              </span>
-              <span className="flex-1 text-text-primary">{optionText}</span>
-              {hasAnswered && isCorrect && (
-                <CheckCircle2 className="w-5 h-5 text-success shrink-0 mt-0.5" />
-              )}
-              {hasAnswered && isSelected && !isCorrect && (
-                <XCircle className="w-5 h-5 text-error shrink-0 mt-0.5" />
-              )}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Explanation Panel */}
-      {hasAnswered && (
-        <div className="overflow-hidden animate-slideDown mb-6">
-          <div className="border-l-2 border-accent bg-bg-surface rounded-r-lg p-4 md:p-5">
-            <div className="flex items-center gap-2 mb-2">
-              {currentAnswer?.isCorrect ? (
-                <CheckCircle2 className="w-5 h-5 text-success" />
+              {savingFlashcardId === currentQuestion.id ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : currentQuestionSaved ? (
+                <CheckCircle2 className="w-4 h-4" />
               ) : (
-                <XCircle className="w-5 h-5 text-error" />
+                <Bookmark className="w-4 h-4" />
               )}
-              <span
-                className={`font-heading font-semibold ${
-                  currentAnswer?.isCorrect ? 'text-success' : 'text-error'
-                }`}
-              >
-                {currentAnswer?.isCorrect ? 'Correct!' : 'Incorrect'}
-              </span>
-            </div>
-            <div className="space-y-2 mt-1">
-              {currentQuestion.explanation[currentQuestion.correct_option as keyof typeof currentQuestion.explanation] && (
-                <div className="flex items-start gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-success shrink-0 mt-0.5" />
-                  <p className="text-text-primary leading-relaxed text-sm">
-                    <span className="font-medium text-success">{getOptionLabel(currentQuestion.correct_option)}:</span>{' '}
-                    {currentQuestion.explanation[currentQuestion.correct_option as keyof typeof currentQuestion.explanation]}
-                  </p>
-                </div>
-              )}
-              {currentAnswer && currentAnswer.selectedOption !== currentQuestion.correct_option &&
-                currentQuestion.explanation[currentAnswer.selectedOption as keyof typeof currentQuestion.explanation] && (
-                <div className="flex items-start gap-2">
-                  <XCircle className="w-4 h-4 text-error shrink-0 mt-0.5" />
-                  <p className="text-text-secondary leading-relaxed text-sm">
-                    <span className="font-medium text-error">{getOptionLabel(currentAnswer.selectedOption)}:</span>{' '}
-                    {currentQuestion.explanation[currentAnswer.selectedOption as keyof typeof currentQuestion.explanation]}
-                  </p>
-                </div>
-              )}
-              {Object.entries(currentQuestion.explanation)
-                .filter(([key]) => key !== currentQuestion.correct_option && key !== currentAnswer?.selectedOption)
-                .map(([key, text]) => (
-                  <p key={key} className="text-text-secondary leading-relaxed text-sm pl-6">
-                    <span className="font-medium">{getOptionLabel(key)}:</span> {text}
-                  </p>
-                ))}
-            </div>
-
-            {/* Add to Flashcards */}
-            <div className="mt-3 pt-3 border-t border-border flex items-center justify-between">
-              <button
-                onClick={handleSaveFlashcard}
-                disabled={currentQuestionSaved || savingFlashcardId === currentQuestion.id}
-                className={`flex items-center gap-2 text-sm transition-colors duration-150 ${
-                  currentQuestionSaved
-                    ? 'text-success cursor-default'
-                    : 'text-text-secondary hover:text-accent cursor-pointer'
-                }`}
-              >
-                {savingFlashcardId === currentQuestion.id ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : currentQuestionSaved ? (
-                  <CheckCircle2 className="w-4 h-4" />
-                ) : (
-                  <Bookmark className="w-4 h-4" />
-                )}
-                {currentQuestionSaved ? 'In your Cards' : 'Add to Cards'}
-              </button>
-              {flashcardError && (
-                <p className="text-xs text-error">{flashcardError}</p>
-              )}
-            </div>
+              {currentQuestionSaved ? 'In your Cards' : 'Add to Cards'}
+            </button>
+            {flashcardError && <p className="text-xs text-error">{flashcardError}</p>}
           </div>
         </div>
       )}
 
-      {/* Navigation — pinned to the bottom of the screen on phones */}
       {hasAnswered && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-bg-surface px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] md:static md:z-auto md:border-0 md:bg-transparent md:p-0">
-          <div className="mx-auto flex max-w-2xl justify-end">
-            <button
-              type="button"
-              onClick={nextQuestion}
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl gradient-accent px-6 font-semibold text-white active:opacity-90 md:w-auto"
-            >
-              {isLastQuestion ? 'Finish Practice' : 'Next Question'}
-              <ChevronRight className="h-5 w-5" />
-            </button>
-          </div>
-        </div>
+        <BottomBar>
+          <PrimaryButton onClick={nextQuestion}>
+            {isLastQuestion ? 'Finish' : 'Next question'}
+            <ChevronRight className="h-5 w-5" />
+          </PrimaryButton>
+        </BottomBar>
       )}
     </div>
   );

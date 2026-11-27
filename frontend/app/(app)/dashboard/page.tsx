@@ -1,454 +1,239 @@
 'use client';
 
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import {
-  Flame, Play, Clock, Target, Zap,
-  BookOpen, TrendingUp, ChevronRight,
-  BarChart3, CheckCircle2, RefreshCw, Lock
-} from 'lucide-react';
-import Button from '@/components/ui/Button';
-import { createClient, getSessionUser } from '@/lib/supabase/client';
-import { useUserPlan } from '@/hooks/useUserPlan';
-import { catalogCount, catalogSubjects, fetchMyStats, streakFromDays, useCatalog } from '@/lib/questions';
+import { ArrowRight, ArrowUpRight, Lock } from 'lucide-react';
+import { useUser } from '@/hooks/useUser';
+import { DAILY_GOAL, fetchHomeData, peekRunningTest, type HomeData } from '@/lib/home';
+import { catalogModules, useCatalog } from '@/lib/questions';
+import { getDaysRemaining } from '@/lib/pricing';
+import { formatClock } from '@/lib/tests';
 
-interface Profile {
-  first_name: string | null;
-  username: string | null;
-  examining_body_id: string | null;
-  college_id: string | null;
-  academic_year: number | null;
+const q = (o: Record<string, string>) => new URLSearchParams(o).toString();
+
+function greeting() {
+  const h = new Date().getHours();
+  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
 }
 
-interface Stats {
-  total: number;
-  correct: number;
-  accuracy: number;
-  streak: number;
-  uniqueAttempted: number;
-}
-
-interface SubjectStat {
-  total: number;
-  correct: number;
-  uniqueAttempted: number;
-}
-
-const SUBJECT_STYLES = [
-  { color: 'bg-blue-400', border: 'border-blue-400/20' },
-  { color: 'bg-purple-400', border: 'border-purple-400/20' },
-  { color: 'bg-pink-400', border: 'border-pink-400/20' },
-  { color: 'bg-orange-400', border: 'border-orange-400/20' },
-  { color: 'bg-red-400', border: 'border-red-400/20' },
-  { color: 'bg-yellow-400', border: 'border-yellow-400/20' },
-  { color: 'bg-green-400', border: 'border-green-400/20' },
-  { color: 'bg-cyan-400', border: 'border-cyan-400/20' },
-];
-
-const QUICK_ACTIONS = [
-  { label: 'Quick quiz',     desc: '10 random MCQs',        href: '/practice/session?subjects=all&difficulty=all&module=all&count=10', icon: Zap },
-  { label: 'Study cards',    desc: 'Flip & learn a topic',  href: '/practice',                                                         icon: BookOpen },
-  { label: 'Timed test',     desc: 'Exam conditions',       href: '/test',                                                             icon: Clock },
-  { label: 'Review Cards',   desc: 'Your mistakes',         href: '/flashcards',                                                       icon: RefreshCw },
-];
-
-
-function getGreeting(): string {
-  const hour = new Date().getHours();
-  if (hour < 12) return 'Good morning';
-  if (hour < 17) return 'Good afternoon';
-  return 'Good evening';
-}
-
-export default function DashboardPage() {
-  const router  = useRouter();
-  const { isPro, isPremium, plan, purchasedModules, error: planError } = useUserPlan();
-
-  const [profile,      setProfile]      = useState<Profile | null>(null);
-  const [stats,        setStats]        = useState<Stats>({ total: 0, correct: 0, accuracy: 0, streak: 0, uniqueAttempted: 0 });
-  const [subjectStats, setSubjectStats] = useState<Record<string, SubjectStat>>({});
-  const [loading,      setLoading]      = useState(true);
-  const [pageError,    setPageError]    = useState<string | null>(null);
-
-  const academicYear = profile?.academic_year ?? null;
-  const { rows: catalogRows } = useCatalog();
-  const catalog = useMemo(() => catalogRows ?? [], [catalogRows]);
-
-  // Count questions for the user's academic year; fall back to the whole bank.
-  const yearHasQuestions = academicYear != null && catalogCount(catalog, { academicYear }) > 0;
-  const scope = yearHasQuestions ? { academicYear } : {};
-
-  const availableCountsBySubject = useMemo(
-    () => new Map(catalogSubjects(catalog, scope).map((s) => [s.name, s.count])),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [catalog, yearHasQuestions, academicYear],
+function SectionLabel({ children, right }: { children: React.ReactNode; right?: React.ReactNode }) {
+  return (
+    <div className="mb-3 flex items-baseline justify-between">
+      <h2 className="label-mono">{children}</h2>
+      {right}
+    </div>
   );
+}
 
-  const allSubjects = useMemo(() => {
-    return Array.from(availableCountsBySubject.keys())
-      .sort((a, b) => a.localeCompare(b))
-      .map((name, index) => ({
-        name,
-        ...SUBJECT_STYLES[index % SUBJECT_STYLES.length],
-      }));
-  }, [availableCountsBySubject]);
-
-  const greeting = getGreeting();
+export default function HomePage() {
+  const { firstName, purchasedModules, modulesExpiry, isPremium } = useUser();
+  const { rows: catalogRows } = useCatalog();
+  const [data, setData] = useState<HomeData | null>(null);
+  const [running, setRunning] = useState<ReturnType<typeof peekRunningTest>>(null);
 
   useEffect(() => {
-    const fetchAll = async () => {
-      const isMockMode = process.env.NEXT_PUBLIC_SUPABASE_URL === 'https://mock-project.supabase.co';
-
-      if (isMockMode) {
-        const mockId = localStorage.getItem('mock_user_id');
-        if (!mockId) { router.push('/login'); return; }
-        setProfile({ first_name: 'Demo', username: mockId, examining_body_id: 'UHS', college_id: 'KEMU', academic_year: 2 });
-        // In mock mode keep stats at 0 — no real DB
-        setLoading(false);
-        return;
-      }
-
-      const supabase = createClient();
-      const user = await getSessionUser(supabase);
-      if (!user) { router.push('/login'); return; }
-
-      // Profile + stats in parallel. Stats are computed in the database
-      // (no row limit, no need to download every attempt).
-      const [profileRes, statsRes] = await Promise.allSettled([
-        supabase
-          .from('profiles')
-          .select('first_name, username, examining_body_id, college_id, academic_year')
-          .eq('id', user.id)
-          .single(),
-        fetchMyStats(),
-      ]);
-
-      const profileData = profileRes.status === 'fulfilled' ? profileRes.value.data : null;
-      if (profileRes.status === 'rejected' || statsRes.status === 'rejected' || !profileData) {
-        setPageError('Some dashboard data could not be loaded. Try refreshing the page.');
-      }
-      if (profileData) setProfile(profileData);
-
-      if (statsRes.status === 'fulfilled') {
-        const st = statsRes.value;
-        const total = Number(st.total) || 0;
-        const correct = Number(st.correct) || 0;
-        setStats({
-          total,
-          correct,
-          accuracy: total > 0 ? Math.round((correct / total) * 100) : 0,
-          streak: streakFromDays(st.active_days ?? []),
-          uniqueAttempted: Number(st.unique_attempted) || 0,
-        });
-        const bySubject: Record<string, SubjectStat> = {};
-        (st.by_subject ?? []).forEach((row) => {
-          bySubject[row.subject] = {
-            total: Number(row.total) || 0,
-            correct: Number(row.correct) || 0,
-            uniqueAttempted: Number(row.unique_attempted) || 0,
-          };
-        });
-        setSubjectStats(bySubject);
-      }
-
-      setLoading(false);
+    let alive = true;
+    void Promise.resolve().then(() => alive && setRunning(peekRunningTest()));
+    fetchHomeData().then((d) => alive && setData(d));
+    return () => {
+      alive = false;
     };
+  }, []);
 
-    fetchAll();
-  }, [router]);
+  const modules = useMemo(() => catalogModules(catalogRows ?? []), [catalogRows]);
 
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="flex flex-col items-center gap-4">
-          <div className="w-10 h-10 border-2 border-accent border-t-transparent rounded-full animate-spin" />
-          <p className="text-text-secondary text-sm">Loading your dashboard...</p>
-        </div>
-      </div>
-    );
-  }
+  const weak = useMemo(() => {
+    const rows = data?.stats?.by_subject ?? [];
+    return rows
+      .filter((r) => Number(r.total) >= 3)
+      .map((r) => ({ subject: r.subject, acc: Math.round((Number(r.correct) / Number(r.total)) * 100), n: Number(r.total) }))
+      .sort((a, b) => a.acc - b.acc)
+      .slice(0, 3);
+  }, [data]);
 
-  const displayName  = profile?.first_name || profile?.username || 'Doctor';
-  const totalMcqs    = catalogCount(catalog, scope);
-  const progressPct  =
-    totalMcqs > 0 ? Math.min((stats.uniqueAttempted / totalMcqs) * 100, 100) : 0;
-  const showingScopedBank = !profile?.academic_year || yearHasQuestions;
-  const profileDetails = [
-    profile?.college_id,
-    profile?.academic_year ? `Year ${profile.academic_year}` : null,
-    profile?.examining_body_id,
-  ].filter(Boolean);
+  const total = Number(data?.stats?.total ?? 0);
+  const accuracy = total ? Math.round((Number(data?.stats?.correct ?? 0) / total) * 100) : null;
+  const today = data?.answeredToday ?? 0;
+  const goalPct = Math.min(100, Math.round((today / DAILY_GOAL) * 100));
+
+  // ── The one thing to do next ──
+  const focus = running
+    ? {
+        kicker: 'Unfinished test',
+        title: `${running.answered} of ${running.total} answered`,
+        cta: 'Continue test',
+        href: running.url,
+      }
+    : data && data.cardsDue > 0
+      ? {
+          kicker: 'Cards due today',
+          title: `${data.cardsDue} card${data.cardsDue > 1 ? 's' : ''} to review`,
+          cta: 'Review now',
+          href: '/flashcards',
+        }
+      : {
+          kicker: "Today's goal",
+          title: today >= DAILY_GOAL ? 'Goal done. Keep the edge.' : `${Math.max(0, DAILY_GOAL - today)} questions to go`,
+          cta: 'Start a quick quiz',
+          href: `/practice/session?${q({ subjects: 'all', difficulty: 'all', module: 'all', count: '10' })}`,
+        };
+
+  const now = new Date();
+  const dateLabel = now.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-10">
-
-      {/* ── Top Header ── */}
-      <div className="flex flex-col md:flex-row md:items-start justify-between mb-8 gap-4">
+    <div className="mx-auto max-w-2xl px-4 pt-6 pb-10 sm:px-6 md:max-w-5xl">
+      {/* Greeting */}
+      <div className="mb-6 flex items-end justify-between gap-4">
         <div>
-          <p className="text-text-secondary text-sm mb-1">{greeting},</p>
-          <div className="flex items-center gap-3 flex-wrap">
-            <h1 className="font-heading text-3xl md:text-4xl font-bold text-text-primary">
-              {displayName} 👋
-            </h1>
-            <span className={`text-xs font-bold px-2.5 py-1 rounded-full uppercase tracking-wider border ${
-              isPro
-                ? 'bg-accent/10 text-accent border-accent/30'
-                : purchasedModules.length > 0
-                ? 'bg-accent/10 text-accent border-accent/30'
-                : 'bg-border/60 text-text-secondary border-border'
-            }`}>
-              {isPro ? (isPremium ? 'Premium' : 'Pro') : 'Free'}
-            </span>
-          </div>
-          {profileDetails.length > 0 && (
-            <p className="text-text-secondary text-sm mt-1.5">
-              {profileDetails.join(' · ')}
-            </p>
-          )}
-          {!showingScopedBank && (
-            <p className="text-xs text-accent mt-2">
-              Current content coverage is still focused on first-year material, so progress is measured against the shared bank until your year-specific content is added.
-            </p>
-          )}
+          <p className="label-mono mb-2">{dateLabel}</p>
+          <h1 className="display text-[44px] text-text-primary md:text-6xl">
+            {greeting()},
+            <br />
+            {firstName || 'Doctor'}.
+          </h1>
         </div>
+      </div>
 
-        <Link href="/practice">
-          <Button variant="filled" size="lg" className="gap-2">
-            <Play className="w-4 h-4" />
-            Start Practice
-          </Button>
+      <div className="grid gap-4 md:grid-cols-[1.3fr_1fr]">
+        {/* Focus card: solid, inverted */}
+        <Link
+          href={focus.href}
+          className="group flex flex-col justify-between rounded-2xl btn-solid p-5 md:min-h-[220px]"
+        >
+          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] opacity-70">{focus.kicker}</p>
+          <p className="display mt-6 text-[40px] md:text-5xl">{focus.title}</p>
+          <span className="mt-6 flex items-center justify-between border-t border-current/20 pt-4 text-sm font-semibold">
+            {focus.cta}
+            <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" />
+          </span>
         </Link>
+
+        {/* Stats strip */}
+        <div className="grid grid-cols-3 divide-x divide-border rounded-2xl border border-border md:grid-cols-1 md:divide-x-0 md:divide-y">
+          {[
+            { label: 'Streak', value: data ? String(data.streak) : '–', unit: data?.streak === 1 ? 'day' : 'days' },
+            { label: 'Today', value: data ? String(today) : '–', unit: `/ ${DAILY_GOAL}` },
+            { label: 'Accuracy', value: accuracy === null ? '–' : String(accuracy), unit: accuracy === null ? '' : '%' },
+          ].map((s) => (
+            <div key={s.label} className="p-4 md:flex md:items-baseline md:justify-between">
+              <p className="label-mono">{s.label}</p>
+              <p className="mt-2 md:mt-0">
+                <span className="display tabular text-4xl text-text-primary">{s.value}</span>
+                <span className="ml-1 text-xs text-text-secondary">{s.unit}</span>
+              </p>
+            </div>
+          ))}
+        </div>
       </div>
 
-      {(pageError || planError) && (
-        <div className="mb-8 rounded-lg border border-error/20 bg-error/10 p-4 text-sm text-error">
-          {pageError && <p>{pageError}</p>}
-          {planError && <p>{planError}</p>}
+      {/* Daily goal bar */}
+      <div className="mt-4">
+        <div className="h-1 w-full rounded-full bg-border">
+          <div className="h-1 rounded-full bg-text-primary transition-all duration-500" style={{ width: `${goalPct}%` }} />
         </div>
-      )}
-
-      {/* ── Stats Row ── */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-        {[
-          {
-            label: 'Streak', icon: Flame, color: 'text-warning', bg: 'bg-warning/10',
-            hoverBorder: 'hover:border-warning/40',
-            value: stats.streak > 0 ? stats.streak : 0,
-            suffix: 'days',
-            empty: stats.streak === 0,
-          },
-          {
-            label: 'Attempted', icon: BarChart3, color: 'text-accent', bg: 'bg-accent/10',
-            hoverBorder: 'hover:border-accent/40',
-            value: stats.total,
-            suffix: 'MCQs',
-            empty: stats.total === 0,
-          },
-          {
-            label: 'Accuracy', icon: CheckCircle2, color: 'text-success', bg: 'bg-success/10',
-            hoverBorder: 'hover:border-success/40',
-            value: stats.accuracy,
-            suffix: '%',
-            empty: stats.total === 0,
-          },
-          {
-            label: 'Correct', icon: Target, color: 'text-purple-400', bg: 'bg-purple-400/10',
-            hoverBorder: 'hover:border-purple-400/40',
-            value: stats.correct,
-            suffix: 'right',
-            empty: stats.total === 0,
-          },
-        ].map(({ label, icon: Icon, color, bg, hoverBorder, value, suffix, empty }) => (
-          <div key={label} className={`bg-bg-surface border border-border rounded-xl p-5 relative overflow-hidden group ${hoverBorder} transition-all duration-200 card-hover`}>
-            <div className="flex items-center gap-2 mb-3">
-              <div className={`p-1.5 ${bg} rounded-xl`}>
-                <Icon className={`w-4 h-4 ${color}`} />
-              </div>
-              <span className="text-xs font-medium text-text-secondary uppercase tracking-wider">{label}</span>
-            </div>
-            {empty ? (
-              <span className="text-2xl font-heading font-bold text-text-secondary/40">—</span>
-            ) : (
-              <div className="flex items-end gap-1">
-                <span className={`text-3xl font-heading font-bold ${color}`}>{value.toLocaleString()}</span>
-                <span className="text-text-secondary text-sm mb-0.5">{suffix}</span>
-              </div>
-            )}
-          </div>
-        ))}
       </div>
 
-      {/* ── Main Grid ── */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
-
-        {/* Subject Progress */}
-        <div className="lg:col-span-2 bg-bg-surface border border-border rounded-xl p-6">
-          <div className="flex items-center justify-between mb-5">
-            <h2 className="font-heading font-semibold text-text-primary flex items-center gap-2">
-              <Target className="w-5 h-5 text-accent" />
-              Subject Progress
-            </h2>
-            <span className="text-xs text-text-secondary">
-              {stats.uniqueAttempted} / {totalMcqs.toLocaleString()} covered
-            </span>
-          </div>
-
-          {stats.total === 0 ? (
-            <div className="flex flex-col items-center gap-3 py-8 text-center">
-              <BookOpen className="w-10 h-10 text-text-secondary/30" />
-              <p className="text-text-secondary text-sm">No attempts yet. Start a practice session to see your progress!</p>
-              <Link href="/practice">
-                <Button variant="filled" size="sm">Start Practising</Button>
-              </Link>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {allSubjects.map(({ name, color, border }) => {
-                const s = subjectStats[name];
-                const attempted = s?.total ?? 0;
-                const uniqueAttempted = s?.uniqueAttempted ?? 0;
-                const available = availableCountsBySubject.get(name) ?? 0;
-                const accuracy = attempted > 0 ? Math.round((s.correct / s.total) * 100) : 0;
-                const completionPct =
-                  available > 0 ? Math.min((uniqueAttempted / available) * 100, 100) : 0;
-                return (
-                  <div key={name}>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <div className="flex items-center gap-2">
-                        <span className={`w-2 h-2 rounded-full ${color}/60 border ${border}`} />
-                        <span className="text-sm font-medium text-text-primary">{name}</span>
-                        {purchasedModules.length === 0 && <Lock className="w-3 h-3 text-text-secondary/40" />}
-                      </div>
-                      <span className="text-xs text-text-secondary">
-                        {attempted > 0
-                          ? `${uniqueAttempted}/${available} covered · ${accuracy}% acc`
-                          : `${available} available`}
-                      </span>
-                    </div>
-                    <div className="w-full bg-border rounded-full h-1.5">
-                      <div
-                        className={`h-1.5 rounded-full ${color} opacity-70 transition-all duration-500`}
-                        style={{ width: attempted > 0 ? `${Math.max(completionPct, 2)}%` : '0%' }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        {/* Right panel */}
-        <div className="flex flex-col gap-4">
-          {/* Quick Start */}
-          <div className="bg-bg-surface border border-border rounded-xl p-5 flex-1">
-            <h2 className="font-heading font-semibold text-text-primary mb-4 flex items-center gap-2">
-              <Zap className="w-5 h-5 text-warning" />
-              Quick Start
-            </h2>
-            <div className="space-y-2">
-              {QUICK_ACTIONS.map((action) => (
-                <Link key={action.label} href={action.href}>
-                  <div className="flex items-center justify-between p-3 rounded-lg bg-bg-primary hover:bg-bg-surface-hover border border-transparent hover:border-border transition-all duration-150 group cursor-pointer">
-                    <div className="flex items-center gap-3">
-                      <div className="p-1.5 bg-border rounded-md">
-                        <action.icon className="w-3.5 h-3.5 text-text-secondary group-hover:text-accent transition-colors" />
-                      </div>
-                      <div>
-                        <p className="text-sm font-medium text-text-primary">{action.label}</p>
-                        <p className="text-xs text-text-secondary">{action.desc}</p>
-                      </div>
-                    </div>
-                    <ChevronRight className="w-4 h-4 text-text-secondary/50 group-hover:text-accent group-hover:translate-x-0.5 transition-all" />
-                  </div>
+      <div className="mt-10 grid gap-10 md:grid-cols-2">
+        {/* Modes: numbered editorial list */}
+        <section>
+          <SectionLabel>Study</SectionLabel>
+          <ul className="divide-y divide-border border-y border-border">
+            {[
+              { n: '01', title: 'Flashcards', sub: 'Flip and learn a topic', href: '/practice' },
+              { n: '02', title: 'Quick quiz', sub: '10 questions, instant answers', href: `/practice/session?${q({ subjects: 'all', difficulty: 'all', module: 'all', count: '10' })}` },
+              { n: '03', title: 'Timed test', sub: 'Exam conditions, results at the end', href: '/test' },
+            ].map((m) => (
+              <li key={m.n}>
+                <Link href={m.href} className="group flex items-center gap-4 py-4">
+                  <span className="label-mono w-6">{m.n}</span>
+                  <span className="flex-1">
+                    <span className="display block text-2xl text-text-primary">{m.title}</span>
+                    <span className="block text-sm text-text-secondary">{m.sub}</span>
+                  </span>
+                  <ArrowUpRight className="h-5 w-5 text-text-secondary transition-colors group-hover:text-text-primary" />
                 </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        {/* Weak spots */}
+        <section>
+          <SectionLabel>Weak spots</SectionLabel>
+          {weak.length ? (
+            <ul className="divide-y divide-border border-y border-border">
+              {weak.map((w) => (
+                <li key={w.subject}>
+                  <Link
+                    href={`/practice/session?${q({ subjects: w.subject, difficulty: 'all', module: 'all', count: '10' })}`}
+                    className="group flex items-center gap-4 py-4"
+                  >
+                    <span className="display tabular w-16 text-3xl text-text-primary">{w.acc}%</span>
+                    <span className="flex-1">
+                      <span className="block font-medium text-text-primary">{w.subject}</span>
+                      <span className="block text-xs text-text-secondary">{w.n} answered · tap to drill</span>
+                    </span>
+                    <ArrowRight className="h-4 w-4 text-text-secondary group-hover:text-text-primary" />
+                  </Link>
+                </li>
               ))}
-              <Link href="/flashcards">
-                <div className="flex items-center justify-between p-3 rounded-lg bg-bg-primary hover:bg-bg-surface-hover border border-transparent hover:border-border transition-all duration-150 group cursor-pointer">
-                  <div className="flex items-center gap-3">
-                    <div className="p-1.5 bg-border rounded-md">
-                      <BookOpen className="w-3.5 h-3.5 text-text-secondary group-hover:text-accent transition-colors" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium text-text-primary">Flashcards</p>
-                      <p className="text-xs text-text-secondary">Review saved weak questions</p>
-                    </div>
-                  </div>
-                  <ChevronRight className="w-4 h-4 text-text-secondary/50 group-hover:text-accent group-hover:translate-x-0.5 transition-all" />
-                </div>
-              </Link>
-            </div>
-          </div>
-
-          {/* Module upgrade card for users without all modules */}
-          {!isPremium && (
-            <div className="relative overflow-hidden rounded-xl border border-accent/25 bg-gradient-to-br from-accent/10 to-bg-surface p-5">
-              <div className="absolute -top-6 -right-6 w-24 h-24 bg-accent/15 rounded-full blur-2xl" />
-              <div className="relative">
-                <Zap className="w-6 h-6 text-accent mb-2" />
-                <h3 className="font-heading font-semibold text-text-primary mb-1">
-                  {isPro ? 'Get Premium' : 'Unlock Modules'}
-                </h3>
-                <p className="text-xs text-text-secondary mb-3">
-                  {isPro
-                    ? `You have ${purchasedModules.length}/5 modules. Get the rest!`
-                    : 'Starting from Rs 199/module'}
-                </p>
-                <Link href="/pricing">
-                  <Button variant="filled" size="sm" className="w-full justify-center text-xs">
-                    View Modules
-                  </Button>
-                </Link>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* ── Bottom Row ── */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-
-        {/* Overall Progress */}
-        <div className="bg-bg-surface border border-border rounded-xl p-6">
-          <h2 className="font-heading font-semibold text-text-primary mb-4 flex items-center gap-2">
-            <TrendingUp className="w-5 h-5 text-success" />
-            Overall Progress
-          </h2>
-          <div className="flex items-end gap-2 mb-3">
-            <span className="text-4xl font-heading font-bold text-text-primary">
-              {stats.uniqueAttempted.toLocaleString()}
-            </span>
-            <span className="text-text-secondary mb-1">/ {totalMcqs.toLocaleString()} MCQs</span>
-          </div>
-          <div className="w-full bg-border rounded-full h-2 mb-2">
-            <div
-              className="h-2 gradient-accent rounded-full transition-all duration-700"
-              style={{ width: `${Math.max(progressPct, 0.2)}%` }}
-            />
-          </div>
-          <p className="text-xs text-text-secondary">
-            {stats.uniqueAttempted === 0
-              ? 'Start your first session to track progress.'
-              : `${(100 - progressPct).toFixed(1)}% of content remaining`}
-          </p>
-        </div>
-
-        {/* Timed tests */}
-        <Link href="/test" className="bg-bg-surface border border-border rounded-xl p-6 flex flex-col items-center justify-center text-center gap-3 hover:border-accent/40 transition-colors">
-          <div className="p-3 bg-accent/10 rounded-full">
-            <Clock className="w-6 h-6 text-accent" />
-          </div>
-          <div>
-            <h2 className="font-heading font-semibold text-text-primary mb-1">Timed Tests</h2>
-            <p className="text-text-secondary text-sm">
-              Exam conditions. See what you got right only after you submit.
+            </ul>
+          ) : (
+            <p className="border-y border-border py-6 text-sm text-text-secondary">
+              Answer a few questions in different subjects and your weakest ones show up here.
             </p>
-          </div>
-          <span className="text-xs px-3 py-1 rounded-full bg-accent text-white font-semibold">Start a test</span>
-        </Link>
-      </div>
+          )}
+        </section>
 
+        {/* Last test */}
+        <section>
+          <SectionLabel right={<Link href="/test" className="label-mono hover:!text-text-primary">New test →</Link>}>
+            Last test
+          </SectionLabel>
+          {data?.lastTest ? (
+            <Link href={`/test/result/${data.lastTest.id}`} className="flex items-end justify-between border-y border-border py-5">
+              <span>
+                <span className="display tabular block text-6xl text-text-primary">
+                  {Math.round((data.lastTest.correct_count / data.lastTest.question_count) * 100)}%
+                </span>
+                <span className="mt-1 block text-sm text-text-secondary">
+                  {data.lastTest.correct_count}/{data.lastTest.question_count} correct · {formatClock(data.lastTest.duration_seconds)} min
+                </span>
+              </span>
+              <span className="label-mono">
+                {new Date(data.lastTest.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} · Review
+              </span>
+            </Link>
+          ) : (
+            <p className="border-y border-border py-6 text-sm text-text-secondary">No tests yet. A 10-question test takes 10 minutes.</p>
+          )}
+        </section>
+
+        {/* Modules */}
+        <section>
+          <SectionLabel right={!isPremium ? <Link href="/pricing" className="label-mono hover:!text-text-primary">Unlock →</Link> : undefined}>
+            Modules
+          </SectionLabel>
+          <ul className="divide-y divide-border border-y border-border">
+            {modules.map((m) => {
+              const owned = purchasedModules.includes(m.name);
+              const exp = modulesExpiry[m.name];
+              return (
+                <li key={m.name} className="flex items-center gap-3 py-3.5">
+                  {!owned && <Lock className="h-3.5 w-3.5 text-text-secondary" />}
+                  <span className={`flex-1 font-medium ${owned ? 'text-text-primary' : 'text-text-secondary'}`}>
+                    {m.name.replace(' Module', '')}
+                  </span>
+                  <span className="label-mono tabular">
+                    {owned ? (exp ? `${getDaysRemaining(exp)}d left` : 'Owned') : `${m.count} MCQs`}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      </div>
     </div>
   );
 }
