@@ -53,3 +53,6 @@ data/
 MCQss/
 # Google OAuth client file (contains the client secret)
 client_secret_*.json
+
+# Local database exports (contain user data)
+backups/
