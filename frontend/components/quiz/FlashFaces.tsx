@@ -136,7 +136,20 @@ function questionSize(text: string) {
   return text.length > 150 ? 'text-[17px]' : text.length > 95 ? 'text-[19px]' : 'text-[23px]';
 }
 
-export function CardFront({ q, position, save, onDelete }: { q: MCQ; position: number; save?: SaveState; onDelete?: () => void }) {
+export function CardFront({
+  q,
+  position,
+  save,
+  onDelete,
+  hint = true,
+}: {
+  q: MCQ;
+  position: number;
+  save?: SaveState;
+  onDelete?: () => void;
+  /** Show the "Tap to see answer" line (off for the landing page's demo deck). */
+  hint?: boolean;
+}) {
   return (
     <Shell>
       <Panel q={q} pill={`Q ${String(position).padStart(2, '0')}`} save={save} onDelete={onDelete} />
@@ -145,7 +158,7 @@ export function CardFront({ q, position, save, onDelete }: { q: MCQ; position: n
         <p className={`mt-2 font-display font-semibold leading-[1.15] tracking-[-0.02em] ${questionSize(q.statement)}`}>
           {q.statement}
         </p>
-        <Footer>Tap to see answer</Footer>
+        {hint && <Footer>Tap to see answer</Footer>}
       </div>
     </Shell>
   );

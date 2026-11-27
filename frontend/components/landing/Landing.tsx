@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useUser } from '@/hooks/useUser';
 import type { MCQ } from '@/lib/types';
 import { CardFront } from '@/components/quiz/FlashFaces';
 import SubjectWheel, { type SubjectDatum } from '@/components/charts/SubjectWheel';
@@ -210,7 +212,7 @@ function HeroDeck() {
             className={`absolute left-1/2 top-4 h-[360px] w-[min(68vw,280px)] ${wrapping ? '' : 'transition-[transform,opacity] duration-[520ms] ease-[cubic-bezier(.7,0,.25,1)]'}`}
             style={{ transform: slot.t, opacity: slot.o, zIndex: slot.z }}
           >
-            <CardFront q={q} position={i + 1} />
+            <CardFront q={q} position={i + 1} hint={false} />
           </div>
         );
       })}
@@ -506,6 +508,9 @@ export function HowItWorks() {
 /* ── Closing ────────────────────────────────────────────────────────── */
 
 export function ClosingCta() {
+  const { user, isLoading } = useUser();
+  const loggedIn = !isLoading && !!user;
+  const cls = 'inline-flex min-h-[52px] items-center rounded-xl bg-bg-primary px-6 font-semibold text-text-primary';
   return (
     <section aria-labelledby="cta-heading" className="mx-auto max-w-6xl px-4 py-20 sm:px-6 md:py-28">
       <Rise>
@@ -515,9 +520,13 @@ export function ClosingCta() {
           </h2>
           <p className="mx-auto mt-4 max-w-md opacity-75">Start with five free questions in every subject. No card needed.</p>
           <div className="mt-8 flex justify-center">
-            <LoginButton className="inline-flex min-h-[52px] items-center rounded-xl bg-bg-primary px-6 font-semibold text-text-primary">
-              Start MCQs free
-            </LoginButton>
+            {loggedIn ? (
+              <Link href="/dashboard" className={cls}>
+                Start MCQs
+              </Link>
+            ) : (
+              <LoginButton className={cls}>Start MCQs free</LoginButton>
+            )}
           </div>
         </div>
       </Rise>
