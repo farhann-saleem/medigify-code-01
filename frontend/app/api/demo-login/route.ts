@@ -61,7 +61,6 @@ export async function POST(request: Request) {
       last_name: 'Tester',
       username: `demo_${persona.id}`,
       academic_year: '1',
-      phone: body.reset ? null : '03000000000',
       onboarded: !body.reset,
     },
   });
@@ -77,8 +76,6 @@ export async function POST(request: Request) {
       modules_expiry: Object.fromEntries(persona.modules.map((m) => [m, expiry])),
       plan: derivePlan(persona.modules),
       plan_updated_at: new Date().toISOString(),
-      // "Start fresh" → no phone, so the welcome form shows; otherwise keep the test number.
-      phone: body.reset ? null : '03000000000',
     })
     .eq('id', userId);
   if (profileError) console.error('[demo-login] profile update failed:', profileError.message);

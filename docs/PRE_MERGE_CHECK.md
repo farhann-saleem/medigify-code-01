@@ -8,12 +8,14 @@ Legend: `[x]` done and verified, `[ ]` to do, `BLOCKER` must be done before merg
 
 ## 1. Merge blockers
 
-- [ ] **BLOCKER: Google sign-in needs its Client ID.** The code is built (`components/auth/GoogleButton.tsx`, Google Identity Services, then `supabase.auth.signInWithIdToken`). Until `NEXT_PUBLIC_GOOGLE_CLIENT_ID` is set, the button only says "being set up", so nobody could log in on medigify.com.
-  - [ ] Google Cloud: project, branding (name, support email, home/privacy/terms links, `medigify.com` authorised), audience External, published
-  - [ ] Web client with JavaScript origins: `http://localhost:3000`, the staging URL, `https://medigify.com`, `https://www.medigify.com`
-  - [ ] Staging Supabase: Authentication, Providers, Google on, Client ID + Secret pasted
-  - [ ] Client ID added to `frontend/.env.local` and Vercel (Preview + Production) as `NEXT_PUBLIC_GOOGLE_CLIENT_ID`
-  - [ ] Test on staging: new user lands on /welcome, existing user keeps their data, PWA on Android and iPhone
+- [x] **Google sign-in works on staging** (tested by the owner, 2026-11-27). Google Identity Services, then `supabase.auth.signInWithIdToken`. Client ID is built into `GoogleButton.tsx` (public value); `NEXT_PUBLIC_GOOGLE_CLIENT_ID` overrides it if set.
+  - [x] Google Cloud: project, branding (name, support email, home/privacy/terms links, `medigify.com` authorised), audience External, published
+  - [x] Web client with JavaScript origins: `http://localhost:3000`, the staging URL, `https://medigify.com`, `https://www.medigify.com`
+  - [x] Staging Supabase: Authentication, Providers, Google on, Client ID + Secret pasted
+  - [x] Client ID in `frontend/.env.local` and built into the code (Vercel variable optional)
+  - [ ] Re-run `005_onboarding_details.sql` on staging (phone is optional now)
+  - [x] Test on staging: Google login works
+  - [ ] Existing user keeps their data, PWA on Android and iPhone
 - [ ] **BLOCKER: Back up the production database** (Supabase, Database, Backups) before any migration.
 - [ ] **BLOCKER: Production migrations**, in order, right before the deploy:
   1. `docs/migrations/002_lock_questions.sql`
@@ -22,7 +24,7 @@ Legend: `[x]` done and verified, `[ ]` to do, `BLOCKER` must be done before merg
   4. `docs/migrations/005_onboarding_details.sql`
 - [ ] **Production Supabase Auth:** Google provider on (same Client ID + Secret), Site URL `https://medigify.com`.
 - [ ] **Vercel production env:** production Supabase URL and keys (never staging `alkwdqwyggcfwbfixhcq`), plus the Google Client ID.
-- [ ] **Privacy policy:** mention Google sign-in (name, email, profile picture) and the phone number we collect. Google checks the policy link on the consent screen.
+- [ ] **Privacy policy:** mention Google sign-in (name, email, profile picture). The welcome form no longer asks for a phone number. Google checks the policy link on the consent screen.
 - [ ] **Payments:** not tested on staging. Run one sandbox payment end to end, or confirm the payment code matches main.
 
 ## 2. Code health
@@ -39,7 +41,7 @@ Legend: `[x]` done and verified, `[ ]` to do, `BLOCKER` must be done before merg
 - [x] Landing: intro, hero, boards strip, How it works, closing button, footer
 - [x] Login popup opens from every Start / Log in button, Esc and tap outside close it
 - [x] Guest opening /practice or /test is sent to log in
-- [x] User without a phone number goes to /welcome, saves, continues where they were going
+- [x] New user goes to /welcome once (all optional, Continue or Skip for now), then where they were going
 - [ ] Google sign-in (after the Client ID)
 - [ ] Practice: flashcards and quiz, free user gets 5 MCQs per subject and the paywall
 - [ ] Timed test: start, finish, result, history, retake

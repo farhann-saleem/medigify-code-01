@@ -35,7 +35,7 @@ export default async function proxy(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const claims = data?.claims;
   const isLoggedIn = !!claims?.sub;
-  // Set once the user has given their phone number on /welcome (see that page).
+  // Set once the user has been through /welcome (saved or skipped, see that page).
   const onboarded = (claims?.user_metadata as { onboarded?: boolean } | undefined)?.onboarded === true;
 
   const { pathname, search, searchParams } = request.nextUrl;
@@ -52,7 +52,7 @@ export default async function proxy(request: NextRequest) {
   if (isProtected && !isLoggedIn) return go(`/login?next=${encodeURIComponent(pathname + search)}`);
 
   if (isLoggedIn && isProtected) {
-    // Phone number first: every app page waits until /welcome is done.
+    // First visit after sign-up: show /welcome once before the app.
     if (!onboarded && pathname !== '/welcome') return go(`/welcome?next=${encodeURIComponent(pathname + search)}`);
     if (onboarded && pathname === '/welcome') return go(safeNext(searchParams.get('next')));
   }

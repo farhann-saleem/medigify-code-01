@@ -9,7 +9,7 @@ import { useTheme } from '@/hooks/useTheme';
  * "Continue with Google" via Google Identity Services, straight on the page
  * (no Supabase redirect): Google hands us an ID token, Supabase turns it into
  * our session (signInWithIdToken), then we go to `next`. The proxy sends
- * first-time users to /welcome for their phone number.
+ * first-time users to /welcome once (optional details).
  *
  * Client ID: NEXT_PUBLIC_GOOGLE_CLIENT_ID, or the built-in fallback below.
  * Google must also be turned on in that Supabase project (Auth, Providers).
