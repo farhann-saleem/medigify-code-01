@@ -187,7 +187,7 @@ function WelcomeForm() {
             placeholder="0300 1234567"
           />
           <p id="phone-help" className={`mt-1.5 text-sm ${phoneProblem ? 'text-error' : 'text-text-secondary'}`}>
-            {phoneProblem ?? 'Used only for your account. Never shown to anyone.'}
+            {phoneProblem ?? 'So we can help with your account and payments if you ever need it.'}
           </p>
         </div>
 
