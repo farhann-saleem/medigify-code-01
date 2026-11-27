@@ -53,7 +53,7 @@ export default function Header() {
                 <Link href="/login" className="rounded-full px-3 py-2 text-sm font-semibold text-text-primary hover:bg-bg-surface-hover">
                   Log in
                 </Link>
-                <Link href="/signup" className="btn-solid rounded-full px-4 py-2 text-sm font-semibold">
+                <Link href="/login" className="btn-solid rounded-full px-4 py-2 text-sm font-semibold">
                   Start free
                 </Link>
               </>
@@ -94,7 +94,7 @@ export default function Header() {
                   <Link href="/login" onClick={() => setOpen(false)} className="flex h-12 flex-1 items-center justify-center rounded-xl border border-border font-semibold text-text-primary">
                     Log in
                   </Link>
-                  <Link href="/signup" onClick={() => setOpen(false)} className="btn-solid flex h-12 flex-1 items-center justify-center rounded-xl font-semibold">
+                  <Link href="/login" onClick={() => setOpen(false)} className="btn-solid flex h-12 flex-1 items-center justify-center rounded-xl font-semibold">
                     Start free
                   </Link>
                 </>

@@ -10,7 +10,7 @@ export default function StartCta({ className = '' }: { className?: string }) {
   const loggedIn = !isLoading && !!user;
   return (
     <Link
-      href={loggedIn ? '/dashboard' : '/signup'}
+      href={loggedIn ? '/dashboard' : '/login'}
       className={`btn-solid inline-flex min-h-[52px] items-center gap-2 rounded-xl px-6 font-semibold ${className}`}
     >
       {loggedIn ? 'Start MCQs' : 'Start MCQs free'} <ArrowRight className="h-5 w-5" />

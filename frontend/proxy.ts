@@ -2,7 +2,7 @@ import { type NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 
 // Pages that need a logged-in user.
-const PROTECTED_ROUTES = ['/dashboard', '/profile', '/flashcards', '/test/result', '/test/history'];
+const PROTECTED_ROUTES = ['/dashboard', '/profile', '/flashcards', '/test/result', '/test/history', '/welcome'];
 
 /**
  * Runs ONLY on the paths in `config.matcher` below (protected pages + "/").
@@ -41,6 +41,11 @@ export default async function proxy(request: NextRequest) {
     return redirectWithCookies(new URL('/dashboard', request.url), response);
   }
 
+  // Already signed in: the login page has nothing to do.
+  if (pathname === '/login' && isLoggedIn) {
+    return redirectWithCookies(new URL('/dashboard', request.url), response);
+  }
+
   const isProtected = PROTECTED_ROUTES.some((r) => pathname === r || pathname.startsWith(`${r}/`));
   if (isProtected && !isLoggedIn) {
     const url = new URL('/login', request.url);
@@ -59,5 +64,5 @@ function redirectWithCookies(url: URL, from: NextResponse) {
 }
 
 export const config = {
-  matcher: ['/', '/dashboard/:path*', '/profile/:path*', '/flashcards/:path*', '/test/result/:path*', '/test/history'],
+  matcher: ['/', '/login', '/welcome', '/dashboard/:path*', '/profile/:path*', '/flashcards/:path*', '/test/result/:path*', '/test/history'],
 };

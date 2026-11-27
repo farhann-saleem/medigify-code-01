@@ -267,7 +267,7 @@ export default function PricingPage() {
               Already using Medigify for free? You get <span className="font-semibold text-text-primary">5 MCQs per subject</span> per session.
               Unlock modules for unlimited access.
             </p>
-            <Link href="/signup" className="text-text-primary text-sm font-semibold underline underline-offset-4">
+            <Link href="/login" className="text-text-primary text-sm font-semibold underline underline-offset-4">
               Create a free account
             </Link>
           </div>

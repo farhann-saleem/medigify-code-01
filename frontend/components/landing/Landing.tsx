@@ -184,7 +184,7 @@ const SLOT: Record<number, { t: string; o: number; z: number }> = {
   [2]: { t: 'translateX(calc(-50% + 110%)) translateY(40px) rotate(16deg) scale(0.85)', o: 0, z: 0 },
 };
 
-function HeroDeck() {
+export function HeroDeck() {
   const reduced = usePrefersReducedMotion();
   const [front, setFront] = useState(0);
   const n = SAMPLE.length;
@@ -516,7 +516,7 @@ export function ClosingCta() {
           <p className="mx-auto mt-4 max-w-md opacity-75">Start with five free questions in every subject. No card needed.</p>
           <div className="mt-8 flex justify-center">
             <Link
-              href="/signup"
+              href="/login"
               className="inline-flex min-h-[52px] items-center rounded-xl bg-bg-primary px-6 font-semibold text-text-primary"
             >
               Start MCQs free
