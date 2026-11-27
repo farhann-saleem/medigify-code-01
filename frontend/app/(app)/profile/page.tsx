@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import {
   AlertCircle,
   CheckCircle2,
+  ChevronDown,
   ChevronRight,
   CreditCard,
   FileText,
@@ -44,14 +45,46 @@ interface StudyNumbers {
 
 /* ── small building blocks ───────────────────────────────────────────── */
 
-function Group({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
+/** Collapsible settings group: header shows title + one-line summary; tap to open. */
+function Group({
+  title,
+  summary,
+  open,
+  onToggle,
+  action,
+  children,
+}: {
+  title: string;
+  summary?: React.ReactNode;
+  open: boolean;
+  onToggle: () => void;
+  action?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  const id = `group-${title.toLowerCase().replace(/\W+/g, '-')}`;
   return (
-    <section className="mt-8">
-      <div className="mb-2.5 flex items-center justify-between px-1">
-        <h2 className="label-mono">{title}</h2>
-        {action}
+    <section className="mt-3 overflow-hidden rounded-[22px] border border-border">
+      <div className="flex items-center">
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          aria-controls={id}
+          className="flex min-h-[60px] flex-1 items-center gap-3 px-4 py-3 text-left"
+        >
+          <span className="min-w-0 flex-1">
+            <span className="display block text-[19px] text-text-primary">{title}</span>
+            {summary && <span className="block truncate text-sm text-text-secondary">{summary}</span>}
+          </span>
+          <ChevronDown className={`h-5 w-5 shrink-0 text-text-secondary transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
+        </button>
+        {open && action && <div className="pr-3">{action}</div>}
       </div>
-      <div className="divide-y divide-border overflow-hidden rounded-[22px] border border-border">{children}</div>
+      {open && (
+        <div id={id} className="divide-y divide-border border-t border-border">
+          {children}
+        </div>
+      )}
     </section>
   );
 }
@@ -124,6 +157,8 @@ export default function ProfilePage() {
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [numbers, setNumbers] = useState<StudyNumbers | null>(null);
+  const [openGroup, setOpenGroup] = useState<string | null>(null);
+  const toggleGroup = (g: string) => setOpenGroup((cur) => (cur === g ? null : g));
 
   useEffect(() => {
     let alive = true;
@@ -181,6 +216,7 @@ export default function ProfilePage() {
   }, [router]);
 
   const startEditing = () => {
+    setOpenGroup('personal');
     setDraft({ ...profile });
     setIsEditing(true);
     setSaveSuccess(false);
@@ -283,10 +319,14 @@ export default function ProfilePage() {
         </p>
       )}
 
-      {/* ── Personal ── */}
+      {/* ── Settings (collapsible) ── */}
+      <div className="mt-5" />
       <form onSubmit={handleSave}>
         <Group
           title="Personal"
+          summary={[displayName, profile.academic_year ? `Year ${profile.academic_year}` : null].filter(Boolean).join(' · ')}
+          open={openGroup === 'personal'}
+          onToggle={() => toggleGroup('personal')}
           action={
             !isEditing ? (
               <button type="button" onClick={startEditing} className="label-mono rounded-full border border-border px-2.5 py-1 hover:!text-text-primary">
@@ -363,7 +403,12 @@ export default function ProfilePage() {
       </form>
 
       {/* ── Academic ── */}
-      <Group title="Academic">
+      <Group
+        title="Academic"
+        summary={[profile.examining_body_id, profile.college_id].filter(Boolean).join(' · ') || 'Not set'}
+        open={openGroup === 'academic'}
+        onToggle={() => toggleGroup('academic')}
+      >
         <Row label="Examining body" value={profile.examining_body_id} />
         <Row label="College" value={profile.college_id} />
       </Group>
@@ -371,6 +416,9 @@ export default function ProfilePage() {
       {/* ── Plan ── */}
       <Group
         title="Your plan"
+        summary={`${planLabel} · ${purchasedModules.length} of ${MODULES.length} modules${expired.length ? ` · ${expired.length} expired` : ''}`}
+        open={openGroup === 'plan'}
+        onToggle={() => toggleGroup('plan')}
         action={
           !isPremium ? (
             <Link href="/pricing" className="label-mono rounded-full btn-solid px-2.5 py-1 !text-on-accent">
@@ -413,7 +461,12 @@ export default function ProfilePage() {
       </Group>
 
       {/* ── App ── */}
-      <Group title="App">
+      <Group
+        title="App"
+        summary={`${theme === 'dark' ? 'Dark' : 'Light'} mode · install · pricing`}
+        open={openGroup === 'app'}
+        onToggle={() => toggleGroup('app')}
+      >
         <div className="flex min-h-[54px] items-center gap-3 px-4 py-2.5">
           <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-bg-surface">
             {theme === 'dark' ? <Moon className="h-4 w-4 text-text-primary" /> : <Sun className="h-4 w-4 text-text-primary" />}
@@ -439,7 +492,12 @@ export default function ProfilePage() {
       </Group>
 
       {/* ── Support ── */}
-      <Group title="Support">
+      <Group
+        title="Support"
+        summary="Contact us · terms · privacy · refunds"
+        open={openGroup === 'support'}
+        onToggle={() => toggleGroup('support')}
+      >
         <LinkRow href="mailto:medigifyglobal@gmail.com" icon={Mail} label="Contact support" external />
         <LinkRow href="/terms" icon={FileText} label="Terms & conditions" />
         <LinkRow href="/privacy" icon={FileText} label="Privacy policy" />
@@ -449,7 +507,7 @@ export default function ProfilePage() {
       <button
         type="button"
         onClick={handleLogout}
-        className="mt-8 flex h-[54px] w-full items-center justify-center gap-2 rounded-[22px] border border-border text-[15px] font-semibold text-error hover:bg-bg-surface-hover"
+        className="mt-5 flex h-[54px] w-full items-center justify-center gap-2 rounded-[22px] border border-border text-[15px] font-semibold text-error hover:bg-bg-surface-hover"
       >
         <LogOut className="h-4 w-4" /> Log out
       </button>
