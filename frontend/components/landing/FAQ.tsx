@@ -6,7 +6,7 @@ export default function FAQ() {
     {
       question: 'Is Medigify free?',
       answer:
-        'Yes, you can start practicing for free right now. Premium plans unlock the full question bank, all mock tests, and advanced analytics.',
+        'Yes. Every subject gives you five free questions per session, with full explanations, flashcards and tests. Unlocking a module gives you every question in it for a year.',
     },
     {
       question: 'Which exams do you cover?',
@@ -47,7 +47,7 @@ export default function FAQ() {
   ];
 
   return (
-    <section id="faq" className="border-t border-border py-16 md:py-24" aria-labelledby="faq-heading">
+    <section id="faq" className="scroll-mt-16 border-t border-border py-16 md:py-24" aria-labelledby="faq-heading">
       <div className="mx-auto grid max-w-6xl gap-8 px-4 sm:px-6 md:grid-cols-[1fr_1.4fr]">
         <h2
           id="faq-heading"

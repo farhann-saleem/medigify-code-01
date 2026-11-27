@@ -1,21 +1,14 @@
 import FAQ from '@/components/landing/FAQ';
-import {
-  EditorialHero,
-  FeatureTiles,
-  FinalCTAEditorial,
-  HowItWorksEditorial,
-  NumbersStrip,
-} from '@/components/landing/Editorial';
+import { BoardsStrip, ClosingCta, Hero, HowItWorks } from '@/components/landing/Landing';
 
 export default function HomePage() {
   return (
     <>
-      <EditorialHero />
-      <NumbersStrip />
-      <HowItWorksEditorial />
-      <FeatureTiles />
+      <Hero />
+      <BoardsStrip />
+      <HowItWorks />
       <FAQ />
-      <FinalCTAEditorial />
+      <ClosingCta />
 
       {/* JSON-LD Structured Data */}
       <script
