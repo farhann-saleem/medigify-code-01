@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Lock } from 'lucide-react';
+import { Check, Lock, Stethoscope } from 'lucide-react';
+import { SUBJECT_ICON } from './FlashFaces';
 import { useUser } from '@/hooks/useUser';
 import {
   catalogCount,
@@ -41,41 +42,76 @@ export function queryToChoice(sp: URLSearchParams): SetupChoice {
   };
 }
 
-function Chip({
-  active,
-  onClick,
+function Step({
+  n,
+  title,
+  status,
+  onClear,
   children,
-  disabled,
 }: {
-  active: boolean;
-  onClick: () => void;
+  n: string;
+  title: string;
+  status: string;
+  onClear?: () => void;
   children: React.ReactNode;
-  disabled?: boolean;
 }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      aria-pressed={active}
-      className={`min-h-[40px] rounded-full border px-3.5 py-2 text-sm font-medium transition-colors disabled:opacity-40 ${
-        active ? 'btn-solid border-transparent' : 'border-border text-text-primary hover:border-text-secondary'
-      }`}
-    >
+    <section className="mb-8">
+      <div className="mb-3 flex items-center gap-3">
+        <span className="label-mono tabular">{n}</span>
+        <h2 className="display text-[22px] text-text-primary">{title}</h2>
+        <span className="ml-auto flex items-center gap-2">
+          <span className="label-mono">{status}</span>
+          {onClear && (
+            <button
+              type="button"
+              onClick={onClear}
+              className="label-mono rounded-full border border-border px-2 py-0.5 hover:!text-text-primary"
+            >
+              Clear
+            </button>
+          )}
+        </span>
+      </div>
       {children}
-    </button>
+    </section>
   );
 }
 
-function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+/** Equal-width segmented control (single choice). */
+function Segmented<T extends string | number>({
+  options,
+  value,
+  onChange,
+  label,
+}: {
+  options: { value: T; label: React.ReactNode; sub?: React.ReactNode; disabled?: boolean }[];
+  value: T;
+  onChange: (v: T) => void;
+  label: string;
+}) {
   return (
-    <section className="mb-7 border-t border-border pt-4">
-      <div className="mb-2.5 flex items-baseline justify-between gap-2">
-        <h2 className="label-mono">{title}</h2>
-        {hint && <span className="label-mono opacity-70">{hint}</span>}
-      </div>
-      <div className="flex flex-wrap gap-2">{children}</div>
-    </section>
+    <div role="radiogroup" aria-label={label} className="flex rounded-2xl border border-border p-1">
+      {options.map((o) => {
+        const active = o.value === value;
+        return (
+          <button
+            key={String(o.value)}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            disabled={o.disabled}
+            onClick={() => onChange(o.value)}
+            className={`flex min-h-[48px] flex-1 flex-col items-center justify-center rounded-xl px-1 text-sm font-semibold transition-colors disabled:opacity-35 ${
+              active ? 'btn-solid' : 'text-text-primary hover:bg-bg-surface-hover'
+            }`}
+          >
+            {o.label}
+            {o.sub !== undefined && <span className={`text-[11px] font-medium tabular-nums ${active ? 'opacity-70' : 'text-text-secondary'}`}>{o.sub}</span>}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -102,7 +138,8 @@ export default function SessionSetup({
 
   const [modules, setModules] = useState<string[]>([]);
   const [subjects, setSubjects] = useState<string[]>([]);
-  const [difficulties, setDifficulties] = useState<string[]>([]);
+  const [difficulty, setDifficulty] = useState<string>('all');
+  const difficulties = useMemo(() => (difficulty === 'all' ? [] : [difficulty]), [difficulty]);
   const [size, setSize] = useState(sizes[Math.min(1, sizes.length - 1)]);
 
   const toggle = (list: string[], v: string, set: (x: string[]) => void) =>
@@ -144,51 +181,106 @@ export default function SessionSetup({
         </div>
       ) : (
         <>
-          <Section title="Module" hint={modules.length ? `${modules.length} selected` : 'All'}>
-            {moduleList.map((m) => (
-              <Chip key={m.name} active={modules.includes(m.name)} onClick={() => toggle(modules, m.name, setModules)}>
-                <span className="inline-flex items-center gap-1.5">
-                  {!purchasedModules.includes(m.name) && <Lock className="h-3 w-3 opacity-60" />}
-                  {m.name.replace(' Module', '')}
-                </span>
-              </Chip>
-            ))}
-          </Section>
+          <Step
+            n="01"
+            title="Module"
+            status={modules.length ? `${modules.length} picked` : 'All'}
+            onClear={modules.length ? () => setModules([]) : undefined}
+          >
+            <div className="swipe-row">
+              {moduleList.map((m) => {
+                const active = modules.includes(m.name);
+                const locked = !purchasedModules.includes(m.name);
+                return (
+                  <button
+                    key={m.name}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => toggle(modules, m.name, setModules)}
+                    className={`flex h-[112px] w-[44%] max-w-[180px] flex-col rounded-[22px] border p-3.5 text-left transition-colors ${
+                      active ? 'btn-solid border-transparent' : 'border-border bg-bg-surface hover:border-text-secondary'
+                    }`}
+                  >
+                    <span className="flex w-full items-center justify-between">
+                      <span className={`text-[11px] font-semibold uppercase tracking-[0.12em] ${active ? 'opacity-70' : 'text-text-secondary'}`}>
+                        {locked ? 'Locked' : 'Owned'}
+                      </span>
+                      {active ? <Check className="h-4 w-4" /> : locked ? <Lock className="h-3.5 w-3.5 text-text-secondary" /> : null}
+                    </span>
+                    <span className="display mt-auto text-[19px] leading-[1.05]">{m.name.replace(' Module', '').replace(' and ', ' & ')}</span>
+                    <span className={`mt-1 text-xs tabular-nums ${active ? 'opacity-70' : 'text-text-secondary'}`}>{m.count} MCQs</span>
+                  </button>
+                );
+              })}
+            </div>
+          </Step>
 
-          <Section title="Subject" hint={subjects.length ? `${subjects.length} selected` : 'All'}>
-            {subjectList.map((s) => (
-              <Chip key={s.name} active={subjects.includes(s.name)} onClick={() => toggle(subjects, s.name, setSubjects)}>
-                {s.name} <span className="opacity-60">{s.count}</span>
-              </Chip>
-            ))}
-          </Section>
+          <Step
+            n="02"
+            title="Subject"
+            status={subjects.length ? `${subjects.length} picked` : 'All'}
+            onClear={subjects.length ? () => setSubjects([]) : undefined}
+          >
+            <div className="grid grid-cols-2 gap-2">
+              {subjectList.map((sub) => {
+                const active = subjects.includes(sub.name);
+                const Icon = SUBJECT_ICON[sub.name] ?? Stethoscope;
+                return (
+                  <button
+                    key={sub.name}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => toggle(subjects, sub.name, setSubjects)}
+                    className={`flex min-h-[60px] items-center gap-3 rounded-2xl border px-3 py-2.5 text-left transition-colors ${
+                      active ? 'btn-solid border-transparent' : 'border-border hover:border-text-secondary'
+                    }`}
+                  >
+                    <span
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                        active ? 'bg-bg-primary/15' : 'bg-bg-surface'
+                      }`}
+                    >
+                      <Icon className="h-[18px] w-[18px]" strokeWidth={1.7} />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-semibold leading-tight">
+                        {sub.name === 'Community medicine' ? 'Community Med.' : sub.name}
+                      </span>
+                      <span className={`block text-xs tabular-nums ${active ? 'opacity-70' : 'text-text-secondary'}`}>{sub.count}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </Step>
 
-          <Section title="Difficulty" hint={difficulties.length ? undefined : 'All'}>
-            {difficultyList.map((d) => (
-              <Chip
-                key={d.name}
-                active={difficulties.includes(d.name)}
-                onClick={() => toggle(difficulties, d.name, setDifficulties)}
-              >
-                {getDifficultyLabel(d.name)} <span className="opacity-60">{d.count}</span>
-              </Chip>
-            ))}
-          </Section>
+          <Step n="03" title="Difficulty" status={difficulty === 'all' ? 'All' : getDifficultyLabel(difficulty)}>
+            <Segmented
+              label="Difficulty"
+              value={difficulty}
+              onChange={setDifficulty}
+              options={[
+                { value: 'all', label: 'All', sub: catalogCount(catalog, { modules, subjects }) },
+                ...difficultyList.map((d) => ({ value: d.name, label: getDifficultyLabel(d.name), sub: d.count })),
+              ]}
+            />
+          </Step>
 
-          <Section title="Questions" hint={`${available} available`}>
-            {sizes.map((n) => (
-              <Chip key={n} active={size === n} onClick={() => setSize(n)} disabled={n > available && n !== sizes[0]}>
-                {n}
-              </Chip>
-            ))}
-          </Section>
+          <Step n="04" title="Questions" status={`${available} available`}>
+            <Segmented
+              label="Number of questions"
+              value={size}
+              onChange={setSize}
+              options={sizes.map((n) => ({ value: n, label: String(n), disabled: n > available && n !== sizes[0] }))}
+            />
+          </Step>
 
           {lockedPicked && (
             <p className="mb-4 flex items-start gap-2 rounded-lg border border-border bg-bg-surface px-3 py-2.5 text-xs text-text-secondary">
               <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>
                 Locked modules give 5 questions per subject.{' '}
-                <Link href="/pricing" className="font-semibold text-accent">
+                <Link href="/pricing" className="font-semibold text-text-primary underline underline-offset-4">
                   Unlock modules
                 </Link>
               </span>
