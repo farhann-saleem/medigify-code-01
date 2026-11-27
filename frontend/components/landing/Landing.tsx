@@ -65,14 +65,12 @@ const SAMPLE: MCQ[] = [
  * Entries without a logo show the name as text.
  */
 const BOARDS: { name: string; logo?: string }[] = [
-  { name: 'UHS' },
-  { name: 'NUMS' },
-  { name: 'KMU' },
-  { name: 'DUHS' },
-  { name: 'LUMHS' },
-  { name: 'MDCAT' },
-  { name: 'MBBS' },
-  { name: 'BDS' },
+  { name: 'University of Health Sciences, Lahore', logo: '/logos/uhs.webp' },
+  { name: 'National University of Medical Sciences', logo: '/logos/nums.webp' },
+  { name: 'Khyber Medical University', logo: '/logos/kmu.webp' },
+  { name: 'Dow University of Health Sciences', logo: '/logos/duhs.webp' },
+  { name: 'Liaquat University of Medical & Health Sciences', logo: '/logos/lumhs.webp' },
+  { name: 'Pakistan Medical & Dental Council (MDCAT)', logo: '/logos/pmdc.webp' },
 ];
 
 function usePrefersReducedMotion() {
@@ -202,22 +200,20 @@ export function Hero() {
 export function BoardsStrip() {
   const row = (
     <ul className="flex shrink-0 items-center">
-      {BOARDS.map((b) => (
-        <li key={b.name} className="flex items-center">
-          <span className="flex h-12 items-center whitespace-nowrap px-6 md:h-14 md:px-9">
+      {/* set repeated so one loop is always wider than the screen (no gap on big monitors) */}
+      {[...BOARDS, ...BOARDS].map((b, i) => (
+        <li key={`${b.name}-${i}`} className="flex items-center">
+          <span className="flex items-center whitespace-nowrap px-3 md:px-4">
             {b.logo ? (
-              // eslint-disable-next-line @next/next/no-img-element -- small static logos, any format
-              <img
-                src={b.logo}
-                alt={b.name}
-                className="h-9 w-auto object-contain opacity-80 grayscale transition hover:opacity-100 hover:grayscale-0 md:h-11"
-                loading="lazy"
-              />
+              // Light plate so every logo reads the same on light and dark themes.
+              <span className="flex h-16 items-center rounded-2xl border border-card-line bg-card-bg px-5 md:h-[72px] md:px-6">
+                {/* eslint-disable-next-line @next/next/no-img-element -- small static logos */}
+                <img src={b.logo} alt={b.name} title={b.name} className="h-10 w-auto object-contain md:h-12" decoding="async" />
+              </span>
             ) : (
               <span className="font-display text-[22px] font-semibold tracking-[-0.02em] text-text-secondary md:text-[28px]">{b.name}</span>
             )}
           </span>
-          <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-border" />
         </li>
       ))}
     </ul>
@@ -231,6 +227,10 @@ export function BoardsStrip() {
           <div aria-hidden>{row}</div>
         </div>
       </div>
+      <p className="mx-auto mt-4 max-w-md px-4 text-center text-[11px] leading-relaxed text-text-secondary opacity-70">
+        Logos belong to their respective institutions. Medigify is an independent study platform and is not affiliated
+        with or endorsed by them.
+      </p>
     </section>
   );
 }
