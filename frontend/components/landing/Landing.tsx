@@ -59,8 +59,21 @@ const SAMPLE: MCQ[] = [
   },
 ];
 
-/** Exam boards / universities shown in the looping strip. Edit freely. */
-const BOARDS = ['UHS', 'NUMS', 'KMU', 'DUHS', 'LUMHS', 'PMDC syllabus', 'MBBS Year 1', 'MBBS Year 2', 'BDS'];
+/**
+ * Looping strip. To show an OFFICIAL logo, drop the file into
+ * frontend/public/logos/ and set `logo` (e.g. '/logos/uhs.svg').
+ * Entries without a logo show the name as text.
+ */
+const BOARDS: { name: string; logo?: string }[] = [
+  { name: 'UHS' },
+  { name: 'NUMS' },
+  { name: 'KMU' },
+  { name: 'DUHS' },
+  { name: 'LUMHS' },
+  { name: 'MDCAT' },
+  { name: 'MBBS' },
+  { name: 'BDS' },
+];
 
 function usePrefersReducedMotion() {
   const [reduced, setReduced] = useState(false);
@@ -190,9 +203,19 @@ export function BoardsStrip() {
   const row = (
     <ul className="flex shrink-0 items-center">
       {BOARDS.map((b) => (
-        <li key={b} className="flex items-center">
-          <span className="whitespace-nowrap px-6 font-display text-[22px] font-semibold tracking-[-0.02em] text-text-secondary md:px-9 md:text-[28px]">
-            {b}
+        <li key={b.name} className="flex items-center">
+          <span className="flex h-12 items-center whitespace-nowrap px-6 md:h-14 md:px-9">
+            {b.logo ? (
+              // eslint-disable-next-line @next/next/no-img-element -- small static logos, any format
+              <img
+                src={b.logo}
+                alt={b.name}
+                className="h-9 w-auto object-contain opacity-80 grayscale transition hover:opacity-100 hover:grayscale-0 md:h-11"
+                loading="lazy"
+              />
+            ) : (
+              <span className="font-display text-[22px] font-semibold tracking-[-0.02em] text-text-secondary md:text-[28px]">{b.name}</span>
+            )}
           </span>
           <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-border" />
         </li>
@@ -201,7 +224,7 @@ export function BoardsStrip() {
   );
   return (
     <section aria-label="Exam boards and courses" className="border-y border-border py-6 md:py-8">
-      <p className="label-mono mb-4 text-center">Built around the syllabus you study</p>
+      <p className="label-mono mb-4 text-center">Made for the exams you&apos;re sitting</p>
       <div className="marquee">
         <div className="marquee-track">
           {row}
@@ -326,57 +349,118 @@ function CardsPreview({ active }: { active: boolean }) {
 const STEPS = [
   {
     n: '01',
+    tab: 'Pick',
     title: 'Pick what to study',
-    text: 'Choose a module, subject and difficulty, from five questions to sixty. Locked modules still give you five per subject, free.',
+    text: 'Choose a module, a subject and how hard you want it. Five questions or sixty, your call.',
+    facts: ['5 modules', '8 subjects', '3 levels'],
     Preview: PickPreview,
   },
   {
     n: '02',
+    tab: 'Practise',
     title: 'Flip, quiz or sit a test',
-    text: 'Flashcards to learn, quizzes for instant answers, or a timed test that only shows results after you submit.',
+    text: 'Flashcards to learn, a quiz for instant answers, or a timed test that shows results only after you submit.',
+    facts: ['Every option explained', '1 min per question', 'Results saved'],
     Preview: TestPreview,
   },
   {
     n: '03',
+    tab: 'Review',
     title: 'Watch weak spots close',
-    text: 'Every miss becomes a card that stays until you delete it. Your subject wheel shows where to focus next.',
+    text: 'Every question you miss becomes a card you can flip later. Your subject wheel shows where to focus next.',
+    facts: ['Mistakes saved', 'Retake any test', 'Accuracy per subject'],
     Preview: CardsPreview,
   },
 ];
 
-function StoryStep({
-  step,
-  active,
-  stepRef,
-}: {
-  step: (typeof STEPS)[number];
-  active: boolean;
-  stepRef: (el: HTMLDivElement | null) => void;
-}) {
-  const { Preview } = step;
+function Facts({ items }: { items: string[] }) {
   return (
-    <div ref={stepRef} className="py-10 md:flex md:min-h-[72vh] md:items-center md:py-0">
-      <div>
-        <p className="label-mono">{step.n}</p>
-        <h3 className={`display mt-2 text-[36px] leading-[1.02] transition-colors duration-300 md:text-[48px] ${active ? 'text-text-primary' : 'text-text-secondary'}`}>
-          {step.title}
-        </h3>
-        <p className="mt-3 max-w-md text-[17px] leading-relaxed text-text-secondary">{step.text}</p>
-        {/* phones: preview right under its step */}
-        <div className="mt-6 md:hidden">
-          <Preview active={active} />
+    <ul className="mt-4 flex flex-wrap gap-2">
+      {items.map((f) => (
+        <li key={f} className="rounded-full border border-border px-3 py-1 text-xs font-medium text-text-secondary">
+          {f}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/* Phone: one compact card with 3 tabs. Auto-advances while on screen; swipe or tap to switch. */
+function HowItWorksPhone() {
+  const [i, setI] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const { ref, on } = useOnScreen<HTMLDivElement>(0.4);
+  const reduced = usePrefersReducedMotion();
+  const startX = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!on || paused || reduced) return;
+    const t = window.setTimeout(() => setI((x) => (x + 1) % STEPS.length), 5200);
+    return () => window.clearTimeout(t);
+  }, [on, paused, reduced, i]);
+
+  const go = (n: number) => {
+    setPaused(true);
+    setI((n + STEPS.length) % STEPS.length);
+  };
+  const step = STEPS[i];
+  const { Preview } = step;
+
+  return (
+    <div ref={ref} className="mt-8 md:hidden">
+      <div role="tablist" aria-label="How it works steps" className="flex rounded-2xl border border-border p-1">
+        {STEPS.map((st, n) => (
+          <button
+            key={st.n}
+            role="tab"
+            aria-selected={n === i}
+            onClick={() => go(n)}
+            className={`relative flex h-11 flex-1 items-center justify-center gap-1.5 overflow-hidden rounded-xl text-sm font-semibold transition-colors ${
+              n === i ? 'btn-solid' : 'text-text-primary'
+            }`}
+          >
+            <span className="label-mono !text-[10px] !text-current opacity-60">{st.n}</span> {st.tab}
+            {/* progress for the auto-advance */}
+            {n === i && on && !paused && !reduced && (
+              <span key={i} aria-hidden className="absolute inset-x-3 bottom-1 h-[2px] origin-left animate-[grow_5.2s_linear_forwards] rounded-full bg-current opacity-30" />
+            )}
+          </button>
+        ))}
+      </div>
+
+      <div
+        className="mt-4"
+        onTouchStart={(e) => {
+          startX.current = e.touches[0].clientX;
+        }}
+        onTouchEnd={(e) => {
+          if (startX.current === null) return;
+          const dx = e.changedTouches[0].clientX - startX.current;
+          startX.current = null;
+          if (Math.abs(dx) > 45) go(i + (dx < 0 ? 1 : -1));
+        }}
+      >
+        <div key={i} className="animate-[fadeIn_.45s_ease-out]">
+          <h3 className="display text-[30px] leading-[1.05] text-text-primary">{step.title}</h3>
+          <p className="mt-2 text-[16px] leading-relaxed text-text-secondary">{step.text}</p>
+          <Facts items={step.facts} />
+          <div className="mt-5">
+            <Preview active={on} />
+          </div>
         </div>
       </div>
     </div>
   );
 }
 
-export function HowItWorks() {
+/* Desktop: steps on the left with a progress rail, sticky preview on the right. */
+function HowItWorksDesktop() {
   const [active, setActive] = useState(0);
+  const [progress, setProgress] = useState(0);
   const stepEls = useRef<(HTMLDivElement | null)[]>([]);
+  const listRef = useRef<HTMLDivElement>(null);
   const { Preview } = STEPS[active];
 
-  // Active step = the one whose centre is closest to the middle of the screen.
   useEffect(() => {
     // Only 3 elements to measure, so measuring on every scroll event is cheap.
     const update = () => {
@@ -393,6 +477,8 @@ export function HowItWorks() {
         }
       });
       setActive(best);
+      const list = listRef.current?.getBoundingClientRect();
+      if (list) setProgress(Math.max(0, Math.min(1, (mid - list.top) / list.height)));
     };
     update();
     window.addEventListener('scroll', update, { passive: true });
@@ -402,41 +488,63 @@ export function HowItWorks() {
       window.removeEventListener('resize', update);
     };
   }, []);
+
   return (
-    <section id="how-it-works" aria-labelledby="how-heading" className="mx-auto max-w-6xl scroll-mt-16 px-4 pt-16 sm:px-6 md:pt-24">
+    <div className="hidden md:grid md:grid-cols-[1fr_1.05fr] md:gap-16">
+      <div ref={listRef} className="relative pl-8">
+        {/* rail */}
+        <span aria-hidden className="absolute left-0 top-0 h-full w-[2px] bg-border" />
+        <span aria-hidden className="absolute left-0 top-0 w-[2px] bg-text-primary transition-[height] duration-150" style={{ height: `${progress * 100}%` }} />
+        {STEPS.map((st, i) => (
+          <div
+            key={st.n}
+            ref={(el) => {
+              stepEls.current[i] = el;
+            }}
+            className="relative flex min-h-[62vh] items-center"
+          >
+            <span
+              aria-hidden
+              className={`absolute -left-[39px] top-1/2 h-5 w-5 -translate-y-1/2 rounded-full border-2 transition-colors ${
+                i <= active ? 'border-text-primary bg-text-primary' : 'border-border bg-bg-primary'
+              }`}
+            />
+            <div className={`transition-opacity duration-300 ${i === active ? 'opacity-100' : 'opacity-45'}`}>
+              <p className="label-mono">{st.n} · {st.tab}</p>
+              <h3 className="display mt-2 text-[48px] leading-[1.02] text-text-primary">{st.title}</h3>
+              <p className="mt-3 max-w-md text-[17px] leading-relaxed text-text-secondary">{st.text}</p>
+              <Facts items={st.facts} />
+            </div>
+          </div>
+        ))}
+      </div>
+      <div>
+        <div className="sticky top-24 flex min-h-[calc(100vh-8rem)] items-center">
+          <div className="w-full">
+            <div key={active} className="animate-[fadeIn_.5s_ease-out]">
+              <Preview active />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function HowItWorks() {
+  return (
+    <section id="how-it-works" aria-labelledby="how-heading" className="mx-auto max-w-6xl scroll-mt-16 px-4 pt-16 pb-4 sm:px-6 md:pt-24">
       <Rise>
         <p className="label-mono">How it works</p>
         <h2 id="how-heading" className="display mt-3 max-w-xl text-[40px] leading-[1.02] text-text-primary md:text-[56px]">
           Less re-reading. More remembering.
         </h2>
+        <p className="mt-3 max-w-lg text-[17px] leading-relaxed text-text-secondary">
+          Three steps, the same every day. Ten minutes on the bus counts.
+        </p>
       </Rise>
-      <div className="md:grid md:grid-cols-2 md:gap-16">
-        <div>
-          {STEPS.map((st, i) => (
-            <StoryStep
-              key={st.n}
-              step={st}
-              active={i === active}
-              stepRef={(el) => {
-                stepEls.current[i] = el;
-              }}
-            />
-          ))}
-        </div>
-        {/* desktop: one sticky preview that changes with the step in view */}
-        <div className="hidden md:block">
-          <div className="sticky top-24 py-10">
-            <div key={active} className="animate-[fadeIn_.5s_ease-out]">
-              <Preview active />
-            </div>
-            <div className="mt-4 flex justify-center gap-2" aria-hidden>
-              {STEPS.map((s, i) => (
-                <span key={s.n} className={`h-1.5 rounded-full transition-all ${i === active ? 'w-6 bg-text-primary' : 'w-1.5 bg-border'}`} />
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
+      <HowItWorksPhone />
+      <HowItWorksDesktop />
     </section>
   );
 }
