@@ -400,3 +400,11 @@ body {
 }
 .enter { animation: fadeUp 0.7s cubic-bezier(.2,.8,.2,1) both; }
 @media (prefers-reduced-motion: reduce) { .enter { animation: none; } }
+
+/* Landing hero: gentle pendulum swing on the front card */
+@keyframes swing {
+  0%, 100% { transform: rotate(-1.6deg) translateY(0); }
+  50% { transform: rotate(1.6deg) translateY(-6px); }
+}
+.swing { animation: swing 3.2s ease-in-out infinite; transform-origin: 50% 0%; }
+@media (prefers-reduced-motion: reduce) { .swing { animation: none; } }

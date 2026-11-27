@@ -2,9 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Check, Clock } from 'lucide-react';
 import type { MCQ } from '@/lib/types';
-import { CardBack, CardFront } from '@/components/quiz/FlashFaces';
+import { CardFront } from '@/components/quiz/FlashFaces';
 import SubjectWheel, { type SubjectDatum } from '@/components/charts/SubjectWheel';
 import StartCta from './StartCta';
 
@@ -55,6 +54,34 @@ const SAMPLE: MCQ[] = [
     year: null,
     academic_year: 1,
     difficulty: 'easy',
+    module: 'Foundation Module',
+  },
+  {
+    id: 's4',
+    statement: 'Which drug is the first-line treatment for anaphylaxis?',
+    options: { a: 'Oral antihistamine', b: 'IV hydrocortisone', c: 'IM adrenaline', d: 'Nebulised salbutamol' },
+    correct_option: 'c',
+    explanation: { c: 'Intramuscular adrenaline (epinephrine) reverses airway oedema and shock; give it first.' },
+    subject: 'Pharmacology',
+    topic: 'Emergency drugs',
+    tags: [],
+    year: null,
+    academic_year: 2,
+    difficulty: 'easy',
+    module: 'Cardiovascular Module',
+  },
+  {
+    id: 's5',
+    statement: 'Which cells are the hallmark of chronic inflammation?',
+    options: { a: 'Neutrophils', b: 'Macrophages and lymphocytes', c: 'Eosinophils', d: 'Platelets' },
+    correct_option: 'b',
+    explanation: { b: 'Chronic inflammation is dominated by macrophages, lymphocytes and plasma cells.' },
+    subject: 'Pathology',
+    topic: 'Inflammation',
+    tags: [],
+    year: null,
+    academic_year: 2,
+    difficulty: 'moderate',
     module: 'Foundation Module',
   },
 ];
@@ -127,39 +154,51 @@ function Enter({ children, delay = 0 }: { children: React.ReactNode; delay?: num
 
 /* ── Hero ───────────────────────────────────────────────────────────── */
 
+/**
+ * Hero card loop: the front card swings gently, then swipes out to the left
+ * while the next card slides in from the right — endlessly.
+ * Slots: -2 gone left · -1 left · 0 front · 1 right · 2 waiting (hidden).
+ */
+const SLOT: Record<number, { t: string; o: number; z: number }> = {
+  [-2]: { t: 'translateX(calc(-50% - 120%)) translateY(40px) rotate(-18deg) scale(0.85)', o: 0, z: 0 },
+  [-1]: { t: 'translateX(calc(-50% - 56%)) translateY(28px) rotate(-9deg) scale(0.92)', o: 1, z: 1 },
+  [0]: { t: 'translateX(-50%) translateY(0) rotate(0deg) scale(1)', o: 1, z: 3 },
+  [1]: { t: 'translateX(calc(-50% + 56%)) translateY(28px) rotate(9deg) scale(0.92)', o: 1, z: 2 },
+  [2]: { t: 'translateX(calc(-50% + 110%)) translateY(40px) rotate(16deg) scale(0.85)', o: 0, z: 0 },
+};
+
 function HeroDeck() {
   const reduced = usePrefersReducedMotion();
-  const [flipped, setFlipped] = useState(false);
+  const [front, setFront] = useState(0);
+  const n = SAMPLE.length;
+
   useEffect(() => {
     if (reduced) return;
-    const t = window.setInterval(() => setFlipped((f) => !f), 3200);
+    const t = window.setInterval(() => setFront((f) => (f + 1) % n), 2800);
     return () => window.clearInterval(t);
-  }, [reduced]);
+  }, [reduced, n]);
 
-  const W = 'w-[min(68vw,280px)]';
   return (
-    <div aria-hidden className="relative mx-auto h-[410px] w-full max-w-[520px] select-none overflow-hidden [contain:paint] [perspective:1600px]">
-      {[
-        { q: SAMPLE[1], t: 'translateX(calc(-50% - 54%)) translateY(28px) rotate(-9deg) scale(0.92)', z: 1 },
-        { q: SAMPLE[2], t: 'translateX(calc(-50% + 54%)) translateY(28px) rotate(9deg) scale(0.92)', z: 1 },
-      ].map(({ q, t, z }) => (
-        <div key={q.id} className={`absolute left-1/2 top-4 h-[360px] ${W}`} style={{ transform: t, zIndex: z }}>
-          <CardFront q={q} position={q.id === 's2' ? 2 : 3} />
-        </div>
-      ))}
-      <div className={`absolute left-1/2 top-0 z-10 h-[360px] ${W} -translate-x-1/2`}>
-        <div
-          className="relative h-full w-full transition-transform duration-700 [transform-style:preserve-3d]"
-          style={{ transform: flipped ? 'rotateY(180deg)' : 'none' }}
-        >
-          <div className="absolute inset-0 [backface-visibility:hidden]">
-            <CardFront q={SAMPLE[0]} position={1} />
+    <div aria-hidden className="relative mx-auto h-[410px] w-full max-w-[520px] select-none overflow-hidden [contain:paint]">
+      {SAMPLE.map((q, i) => {
+        // signed distance from the front card, wrapped into -2..2
+        let o = (i - front + n) % n;
+        if (o > 2) o -= n;
+        const slot = SLOT[o] ?? SLOT[2];
+        // The jump from "gone left" back to "waiting right" happens invisibly (opacity 0 both ends).
+        const wrapping = o === 2;
+        return (
+          <div
+            key={q.id}
+            className={`absolute left-1/2 top-4 h-[360px] w-[min(68vw,280px)] ${wrapping ? '' : 'transition-[transform,opacity] duration-[900ms] ease-[cubic-bezier(.65,0,.35,1)]'}`}
+            style={{ transform: slot.t, opacity: slot.o, zIndex: slot.z }}
+          >
+            <div className={`h-full ${o === 0 && !reduced ? 'swing' : ''}`}>
+              <CardFront q={q} position={i + 1} />
+            </div>
           </div>
-          <div className="absolute inset-0 [backface-visibility:hidden] [transform:rotateY(180deg)]">
-            <CardBack q={SAMPLE[0]} />
-          </div>
-        </div>
-      </div>
+        );
+      })}
     </div>
   );
 }
@@ -244,91 +283,6 @@ export function BoardsStrip() {
 
 /* ── How it works: scroll story ─────────────────────────────────────── */
 
-function PickPreview({ active }: { active: boolean }) {
-  const steps = ['Cardiovascular', 'Physiology', 'Moderate', '20 questions'];
-  const [n, setN] = useState(0);
-  useEffect(() => {
-    if (!active) return;
-    const t = window.setInterval(() => setN((x) => (x + 1) % (steps.length + 2)), 700);
-    return () => window.clearInterval(t);
-  }, [active, steps.length]);
-  const groups = [
-    { label: 'Module', items: ['Cardiovascular', 'Foundation', 'Respiratory'] },
-    { label: 'Subject', items: ['Anatomy', 'Physiology', 'Pathology'] },
-    { label: 'Difficulty', items: ['Easy', 'Moderate', 'Hard'] },
-    { label: 'Questions', items: ['10', '20 questions', '30'] },
-  ];
-  return (
-    <div className="space-y-4 rounded-[28px] border border-border bg-bg-surface p-5">
-      {groups.map((g) => (
-        <div key={g.label}>
-          <p className="label-mono mb-2">{g.label}</p>
-          <div className="flex flex-wrap gap-2">
-            {g.items.map((it) => {
-              const on = steps.slice(0, n).includes(it);
-              return (
-                <span
-                  key={it}
-                  className={`rounded-full border px-3 py-1.5 text-sm font-medium transition-colors duration-300 ${
-                    on ? 'btn-solid border-transparent' : 'border-border text-text-primary'
-                  }`}
-                >
-                  {it}
-                </span>
-              );
-            })}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function TestPreview({ active }: { active: boolean }) {
-  const [t, setT] = useState(0);
-  useEffect(() => {
-    if (!active) return;
-    const id = window.setInterval(() => setT((x) => (x + 1) % 8), 650);
-    return () => window.clearInterval(id);
-  }, [active]);
-  const picked = t >= 2;
-  const revealed = t >= 5;
-  const q = SAMPLE[0];
-  return (
-    <div className="rounded-[28px] border border-border bg-bg-surface p-5">
-      <div className="mb-4 flex items-center justify-between">
-        <span className="flex items-center gap-1.5 rounded-full border border-border px-3 py-1 font-mono text-sm tabular-nums text-text-primary">
-          <Clock className="h-4 w-4" /> 0:{String(59 - t * 4).padStart(2, '0')}
-        </span>
-        <span className="label-mono">04 / 20</span>
-      </div>
-      <p className="text-[17px] font-medium leading-snug text-text-primary">{q.statement}</p>
-      <div className="mt-4 space-y-2">
-        {(Object.keys(q.options) as (keyof MCQ['options'])[]).map((k) => {
-          const isPick = picked && k === 'c';
-          const isRight = revealed && k === q.correct_option;
-          return (
-            <div
-              key={k}
-              className={`flex items-center gap-3 rounded-xl border px-3 py-2.5 text-sm transition-colors duration-300 ${
-                isRight ? 'border-success bg-success/10' : isPick ? 'border-text-primary bg-accent-soft' : 'border-border'
-              }`}
-            >
-              <span className="font-mono text-xs uppercase text-text-secondary">{k}</span>
-              <span className="flex-1 text-text-primary">{q.options[k]}</span>
-              {isRight && <Check className="h-4 w-4 text-success" />}
-            </div>
-          );
-        })}
-      </div>
-      <p className={`mt-4 text-sm transition-opacity duration-300 ${revealed ? 'opacity-100' : 'opacity-0'}`}>
-        <span className="display text-2xl text-text-primary">17/20</span>
-        <span className="ml-2 text-text-secondary">answers shown only after you submit</span>
-      </p>
-    </div>
-  );
-}
-
 const WHEEL_FULL: SubjectDatum[] = [
   { subject: 'Anatomy', accuracy: 72, answered: 40, available: 397 },
   { subject: 'Physiology', accuracy: 64, answered: 52, available: 430 },
@@ -360,7 +314,6 @@ const STEPS = [
     title: 'Pick what to study',
     text: 'Choose a module, a subject and how hard you want it. Five questions or sixty, your call.',
     facts: ['5 modules', '8 subjects', '3 levels'],
-    Preview: PickPreview,
   },
   {
     n: '02',
@@ -368,7 +321,6 @@ const STEPS = [
     title: 'Flip, quiz or sit a test',
     text: 'Flashcards to learn, a quiz for instant answers, or a timed test that shows results only after you submit.',
     facts: ['Every option explained', '1 min per question', 'Results saved'],
-    Preview: TestPreview,
   },
   {
     n: '03',
@@ -376,7 +328,6 @@ const STEPS = [
     title: 'Watch weak spots close',
     text: 'Every question you miss becomes a card you can flip later. Your subject wheel shows where to focus next.',
     facts: ['Mistakes saved', 'Retake any test', 'Accuracy per subject'],
-    Preview: CardsPreview,
   },
 ];
 
@@ -392,81 +343,12 @@ function Facts({ items }: { items: string[] }) {
   );
 }
 
-/* Phone: one compact card with 3 tabs. Auto-advances while on screen; swipe or tap to switch. */
-function HowItWorksPhone() {
-  const [i, setI] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const { ref, on } = useOnScreen<HTMLDivElement>(0.4);
-  const reduced = usePrefersReducedMotion();
-  const startX = useRef<number | null>(null);
-
-  useEffect(() => {
-    if (!on || paused || reduced) return;
-    const t = window.setTimeout(() => setI((x) => (x + 1) % STEPS.length), 5200);
-    return () => window.clearTimeout(t);
-  }, [on, paused, reduced, i]);
-
-  const go = (n: number) => {
-    setPaused(true);
-    setI((n + STEPS.length) % STEPS.length);
-  };
-  const step = STEPS[i];
-  const { Preview } = step;
-
-  return (
-    <div ref={ref} className="mt-8 md:hidden">
-      <div role="tablist" aria-label="How it works steps" className="flex rounded-2xl border border-border p-1">
-        {STEPS.map((st, n) => (
-          <button
-            key={st.n}
-            role="tab"
-            aria-selected={n === i}
-            onClick={() => go(n)}
-            className={`relative flex h-11 flex-1 items-center justify-center gap-1.5 overflow-hidden rounded-xl text-sm font-semibold transition-colors ${
-              n === i ? 'btn-solid' : 'text-text-primary'
-            }`}
-          >
-            <span className="label-mono !text-[10px] !text-current opacity-60">{st.n}</span> {st.tab}
-            {/* progress for the auto-advance */}
-            {n === i && on && !paused && !reduced && (
-              <span key={i} aria-hidden className="absolute inset-x-3 bottom-1 h-[2px] origin-left animate-[grow_5.2s_linear_forwards] rounded-full bg-current opacity-30" />
-            )}
-          </button>
-        ))}
-      </div>
-
-      <div
-        className="mt-4"
-        onTouchStart={(e) => {
-          startX.current = e.touches[0].clientX;
-        }}
-        onTouchEnd={(e) => {
-          if (startX.current === null) return;
-          const dx = e.changedTouches[0].clientX - startX.current;
-          startX.current = null;
-          if (Math.abs(dx) > 45) go(i + (dx < 0 ? 1 : -1));
-        }}
-      >
-        <div key={i} className="animate-[fadeIn_.45s_ease-out]">
-          <h3 className="display text-[30px] leading-[1.05] text-text-primary">{step.title}</h3>
-          <p className="mt-2 text-[16px] leading-relaxed text-text-secondary">{step.text}</p>
-          <Facts items={step.facts} />
-          <div className="mt-5">
-            <Preview active={on} />
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/* Desktop: steps on the left with a progress rail, sticky preview on the right. */
-function HowItWorksDesktop() {
+/* Desktop: steps with a progress rail on the left, the subject wheel pinned on the right. */
+function StepsWithRail() {
   const [active, setActive] = useState(0);
   const [progress, setProgress] = useState(0);
   const stepEls = useRef<(HTMLDivElement | null)[]>([]);
   const listRef = useRef<HTMLDivElement>(null);
-  const { Preview } = STEPS[active];
 
   useEffect(() => {
     // Only 3 elements to measure, so measuring on every scroll event is cheap.
@@ -497,48 +379,60 @@ function HowItWorksDesktop() {
   }, []);
 
   return (
-    <div className="hidden md:grid md:grid-cols-[1fr_1.05fr] md:gap-16">
-      <div ref={listRef} className="relative pl-8">
-        {/* rail */}
-        <span aria-hidden className="absolute left-0 top-0 h-full w-[2px] bg-border" />
-        <span aria-hidden className="absolute left-0 top-0 w-[2px] bg-text-primary transition-[height] duration-150" style={{ height: `${progress * 100}%` }} />
-        {STEPS.map((st, i) => (
-          <div
-            key={st.n}
-            ref={(el) => {
-              stepEls.current[i] = el;
-            }}
-            className="relative flex min-h-[62vh] items-center"
-          >
-            <span
-              aria-hidden
-              className={`absolute -left-[39px] top-1/2 h-5 w-5 -translate-y-1/2 rounded-full border-2 transition-colors ${
-                i <= active ? 'border-text-primary bg-text-primary' : 'border-border bg-bg-primary'
-              }`}
-            />
-            <div className={`transition-opacity duration-300 ${i === active ? 'opacity-100' : 'opacity-45'}`}>
-              <p className="label-mono">{st.n} · {st.tab}</p>
-              <h3 className="display mt-2 text-[48px] leading-[1.02] text-text-primary">{st.title}</h3>
-              <p className="mt-3 max-w-md text-[17px] leading-relaxed text-text-secondary">{st.text}</p>
-              <Facts items={st.facts} />
-            </div>
-          </div>
-        ))}
-      </div>
-      <div>
-        <div className="sticky top-24 flex min-h-[calc(100vh-8rem)] items-center">
-          <div className="w-full">
-            <div key={active} className="animate-[fadeIn_.5s_ease-out]">
-              <Preview active />
-            </div>
+    <div ref={listRef} className="relative pl-8">
+      <span aria-hidden className="absolute left-0 top-0 h-full w-[2px] bg-border" />
+      <span aria-hidden className="absolute left-0 top-0 w-[2px] bg-text-primary transition-[height] duration-150" style={{ height: `${progress * 100}%` }} />
+      {STEPS.map((st, i) => (
+        <div
+          key={st.n}
+          ref={(el) => {
+            stepEls.current[i] = el;
+          }}
+          className="relative flex min-h-[44vh] items-center"
+        >
+          <span
+            aria-hidden
+            className={`absolute -left-[39px] top-1/2 h-5 w-5 -translate-y-1/2 rounded-full border-2 transition-colors ${
+              i <= active ? 'border-text-primary bg-text-primary' : 'border-border bg-bg-primary'
+            }`}
+          />
+          <div className={`transition-opacity duration-300 ${i === active ? 'opacity-100' : 'opacity-45'}`}>
+            <p className="label-mono">{st.n} · {st.tab}</p>
+            <h3 className="display mt-2 text-[44px] leading-[1.02] text-text-primary">{st.title}</h3>
+            <p className="mt-3 max-w-md text-[17px] leading-relaxed text-text-secondary">{st.text}</p>
+            <Facts items={st.facts} />
           </div>
         </div>
-      </div>
+      ))}
     </div>
   );
 }
 
+/* Phone: compact numbered steps (no scroll story), then the wheel once. */
+function StepsCompact() {
+  return (
+    <ol className="mt-8 space-y-6">
+      {STEPS.map((st) => (
+        <li key={st.n}>
+          <Rise>
+            <div className="flex gap-4">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border font-mono text-xs text-text-primary">
+                {st.n}
+              </span>
+              <div>
+                <h3 className="display text-[26px] leading-[1.05] text-text-primary">{st.title}</h3>
+                <p className="mt-1.5 text-[15px] leading-relaxed text-text-secondary">{st.text}</p>
+              </div>
+            </div>
+          </Rise>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 export function HowItWorks() {
+  const { ref, on } = useOnScreen<HTMLDivElement>(0.25);
   return (
     <section id="how-it-works" aria-labelledby="how-heading" className="mx-auto max-w-6xl scroll-mt-16 px-4 pt-16 pb-4 sm:px-6 md:pt-24">
       <Rise>
@@ -550,8 +444,24 @@ export function HowItWorks() {
           Three steps, the same every day. Ten minutes on the bus counts.
         </p>
       </Rise>
-      <HowItWorksPhone />
-      <HowItWorksDesktop />
+
+      <div className="md:hidden">
+        <StepsCompact />
+        <div ref={ref} className="mt-8">
+          <CardsPreview active={on} />
+        </div>
+      </div>
+
+      <div className="hidden md:grid md:grid-cols-[1fr_1fr] md:gap-16">
+        <StepsWithRail />
+        <div>
+          <div className="sticky top-24 flex min-h-[calc(100vh-8rem)] items-center">
+            <div className="w-full">
+              <CardsPreview active />
+            </div>
+          </div>
+        </div>
+      </div>
     </section>
   );
 }
