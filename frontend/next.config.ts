@@ -8,7 +8,8 @@ const withSerwist = withSerwistInit({
 });
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Hide the Next.js "N" dev-tools badge (it only ever shows in local dev).
+  devIndicators: false,
 };
 
 export default withSerwist(nextConfig);
