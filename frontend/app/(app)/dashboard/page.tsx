@@ -131,25 +131,31 @@ export default function HomePage() {
       </h1>
 
       {/* Focus + stats */}
-      <Link href={focus.href} className="btn-solid group mt-5 flex items-center gap-4 rounded-[28px] p-5">
-        <div className="flex-1">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] opacity-70">{focus.kicker}</p>
-          <p className="display mt-1.5 text-[30px]">{focus.title}</p>
-        </div>
-        <span className="flex h-12 w-12 items-center justify-center rounded-full border border-current/25 transition-transform group-hover:translate-x-0.5">
-          <ArrowRight className="h-5 w-5" />
-        </span>
-      </Link>
+      {/* Wait for real numbers before choosing the "do this next" action, so it never flips */}
+      {!data && !running ? (
+        <div aria-busy="true" aria-label="Loading" className="mt-5 h-[108px] animate-pulse rounded-[28px] bg-bg-surface" />
+      ) : (
+        <Link href={focus.href} className="btn-solid group mt-5 flex items-center gap-4 rounded-[28px] p-5">
+          <div className="flex-1">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] opacity-70">{focus.kicker}</p>
+            <p className="display mt-1.5 text-[30px]">{focus.title}</p>
+          </div>
+          <span className="flex h-12 w-12 items-center justify-center rounded-full border border-current/25 transition-transform group-hover:translate-x-0.5">
+            <ArrowRight className="h-5 w-5" />
+          </span>
+        </Link>
+      )}
 
       <div className="mt-3 grid grid-cols-3 gap-2">
         {[
-          ['Streak', data ? String(data.streak) : '–', 'days'],
-          ['Today', data ? String(today) : '–', `/${DAILY_GOAL}`],
-          ['Accuracy', accuracy === null ? '–' : String(accuracy), accuracy === null ? '' : '%'],
+          ['Streak', data ? String(data.streak) : '', data ? 'days' : ''],
+          ['Today', data ? String(today) : '', data ? `/${DAILY_GOAL}` : ''],
+          ['Accuracy', !data ? '' : accuracy === null ? '–' : String(accuracy), data && accuracy !== null ? '%' : ''],
         ].map(([label, v, unit]) => (
           <div key={label} className="rounded-2xl border border-border px-3.5 py-3">
             <p className="label-mono">{label}</p>
-            <p className="mt-1">
+            <p className="mt-1 min-h-[34px]">
+              {!data && <span className="inline-block h-6 w-10 animate-pulse rounded bg-bg-surface" />}
               <span className="display tabular text-[28px] text-text-primary">{v}</span>
               <span className="ml-0.5 text-xs text-text-secondary">{unit}</span>
             </p>
