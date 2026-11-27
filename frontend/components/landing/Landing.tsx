@@ -116,6 +116,15 @@ function Rise({ children, delay = 0, className = '' }: { children: React.ReactNo
   );
 }
 
+/** Above-the-fold entrance (CSS only, always plays). */
+function Enter({ children, delay = 0 }: { children: React.ReactNode; delay?: number }) {
+  return (
+    <div className="enter" style={{ animationDelay: `${delay}ms` }}>
+      {children}
+    </div>
+  );
+}
+
 /* ── Hero ───────────────────────────────────────────────────────────── */
 
 function HeroDeck() {
@@ -160,36 +169,34 @@ export function Hero() {
     <section aria-labelledby="hero-heading" className="mx-auto max-w-6xl px-4 pt-10 pb-6 sm:px-6 md:pt-20">
       <div className="grid items-center gap-8 md:grid-cols-[1.05fr_1fr] md:gap-4">
         <div>
-          <Rise>
+          <Enter>
             <p className="label-mono">For Pakistani medical students</p>
-          </Rise>
-          <Rise delay={80}>
-            <h1 id="hero-heading" className="display mt-4 text-[48px] leading-[0.98] text-text-primary sm:text-[64px] md:text-[76px]">
-              Learn medicine
+          </Enter>
+          <Enter delay={80}>
+            <h1 id="hero-heading" className="display mt-4 text-[42px] leading-[1.02] text-text-primary [text-wrap:balance] sm:text-[60px] md:text-[70px]">
+              Ace Your Medical Exams,
               <br />
-              one question
-              <br />
-              <span className="text-text-secondary">at a time.</span>
+              <span className="text-text-secondary [text-wrap:balance]">One Question at a Time</span>
             </h1>
-          </Rise>
-          <Rise delay={160}>
+          </Enter>
+          <Enter delay={160}>
             <p className="mt-5 max-w-md text-[17px] leading-relaxed text-text-secondary">
-              Past-paper MCQs with the reason behind every answer. Flip them as flashcards, sit timed tests, and let your
-              mistakes come back until you know them.
+              Pakistan&apos;s smartest question bank, past papers, spaced-repetition flashcards, and high-yield mock tests —
+              built around how you actually study.
             </p>
-          </Rise>
-          <Rise delay={240}>
+          </Enter>
+          <Enter delay={240}>
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <StartCta />
               <a href="#how-it-works" className="inline-flex min-h-[52px] items-center rounded-xl px-4 font-semibold text-text-primary underline-offset-4 hover:underline">
                 See how it works
               </a>
             </div>
-          </Rise>
+          </Enter>
         </div>
-        <Rise delay={200}>
+        <Enter delay={200}>
           <HeroDeck />
-        </Rise>
+        </Enter>
       </div>
     </section>
   );
