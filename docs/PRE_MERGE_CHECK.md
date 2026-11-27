@@ -1,5 +1,7 @@
 # Pre-merge check: staging to main
 
+**Merged to main and live on medigify.com on 2026-11-27** (`553af0b`). Production database upgraded with `docs/production_migrations.sql` (002 to 006), local backup in `backups/prod-20261127-2306/` (not in git). Kept the existing database: all 40 users and their paid modules stay.
+
 Last updated 2026-11-27. Staging is ahead of main and main has nothing staging lacks, so the git merge itself is a clean fast-forward. The risk is everything around it.
 
 Legend: `[x]` done and verified, `[ ]` to do, `BLOCKER` must be done before merging.
