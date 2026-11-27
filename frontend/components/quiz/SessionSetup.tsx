@@ -123,9 +123,10 @@ export default function SessionSetup({
     : !isPremium;
 
   return (
-    <div className="mx-auto max-w-2xl px-4 pt-6 pb-32 sm:px-6 md:pb-12">
-      <h1 className="display text-[56px] text-text-primary md:text-7xl">{title}</h1>
-      <p className="mt-2 mb-7 max-w-md text-sm text-text-secondary">{subtitle}</p>
+    <div className="mx-auto max-w-2xl px-4 pt-5 pb-32 sm:px-6 md:pb-12">
+      {/* The tab bar already says where you are — no big page title on phones */}
+      <h1 className="sr-only">{title}</h1>
+      <p className="sr-only">{subtitle}</p>
 
       {extra}
 

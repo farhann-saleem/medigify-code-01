@@ -67,9 +67,13 @@ export default function TestPage() {
         router.push(`/test/session?${choiceToQuery(choice)}`);
       }}
       extra={
-        <p className="-mt-3 mb-6 flex items-center gap-2 text-xs text-text-secondary">
-          <Clock className="h-3.5 w-3.5" /> 1 minute per question · flag questions and come back to them
-        </p>
+        <div className="mb-6 flex items-center gap-3 rounded-2xl border border-border p-4">
+          <Clock className="h-5 w-5 shrink-0 text-text-primary" />
+          <p className="text-sm text-text-secondary">
+            <span className="font-semibold text-text-primary">Exam conditions.</span> 1 minute per question, answers shown
+            only after you submit.
+          </p>
+        </div>
       }
       after={<RecentTests />}
     />

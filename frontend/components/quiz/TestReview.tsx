@@ -30,7 +30,6 @@ export default function TestReview({
   const skipped = answers.filter((a) => !a.selected).length;
   const wrong = answers.length - correct - skipped;
   const pct = answers.length ? Math.round((correct / answers.length) * 100) : 0;
-  const scoreColor = pct >= 70 ? 'text-success' : pct >= 50 ? 'text-warning' : 'text-error';
 
   const shown = questions.filter((q) => {
     const a = byId.get(q.id);

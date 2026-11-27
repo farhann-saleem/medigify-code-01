@@ -3,16 +3,17 @@
 import { useRef, useState } from 'react';
 
 /**
- * Orbit deck — a tight stack of flashcards.
- *  • next cards peek out behind the active one (depth, slight alternating tilt)
+ * Orbit deck — flashcards fanned side by side (reference "orbit card stack").
+ *  • active card centred and upright; neighbours tilt out to the left/right
  *  • tap the active card to flip it (3D)
- *  • once flipped: swipe right = "got it", swipe left = "review again"
- *  • desktop hover fans the deck out sideways and lifts the active card
+ *  • once flipped: swipe right = "got it", swipe left = "review again";
+ *    the whole fan slides along to the next card
+ *  • desktop hover spreads the fan a little wider and lifts the active card
  * Pure CSS transforms + pointer events (no animation library).
  */
 
-const DEPTH = 3; // cards visible behind the active one
-const SWIPE_PX = 90;
+const SWIPE_PX = 80;
+const VISIBLE = 2; // cards shown on each side
 
 export interface OrbitDeckProps<T> {
   items: T[];
@@ -21,10 +22,10 @@ export interface OrbitDeckProps<T> {
   onFlip: () => void;
   /** right = knew it, left = review again. Only fires when flipped. */
   onSwipe: (dir: 'left' | 'right') => void;
-  renderFront: (item: T) => React.ReactNode;
-  renderBack: (item: T) => React.ReactNode;
-  renderPeek?: (item: T, position: number) => React.ReactNode;
-  height?: string;
+  renderFront: (item: T, i: number) => React.ReactNode;
+  renderBack: (item: T, i: number) => React.ReactNode;
+  /** card height in px */
+  cardHeight?: number;
 }
 
 export default function OrbitDeck<T>({
@@ -35,25 +36,13 @@ export default function OrbitDeck<T>({
   onSwipe,
   renderFront,
   renderBack,
-  renderPeek,
-  height = 'max(400px, calc(100dvh - 300px))',
+  cardHeight = 470,
 }: OrbitDeckProps<T>) {
   const [dx, setDx] = useState(0);
-  const [leaving, setLeaving] = useState<'left' | 'right' | null>(null);
-  const [fanned, setFanned] = useState(false);
+  const [hover, setHover] = useState(false);
   const start = useRef<{ x: number; y: number; moved: boolean } | null>(null);
 
-  const finish = (dir: 'left' | 'right') => {
-    setLeaving(dir);
-    window.setTimeout(() => {
-      setLeaving(null);
-      setDx(0);
-      onSwipe(dir);
-    }, 220);
-  };
-
   const onPointerDown = (e: React.PointerEvent) => {
-    if (leaving) return;
     start.current = { x: e.clientX, y: e.clientY, moved: false };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
@@ -72,96 +61,92 @@ export default function OrbitDeck<T>({
       if (!flipped) onFlip();
       return;
     }
-    if (flipped && Math.abs(dx) > SWIPE_PX) finish(dx > 0 ? 'right' : 'left');
-    else setDx(0);
+    const d = dx;
+    setDx(0);
+    if (flipped && Math.abs(d) > SWIPE_PX) onSwipe(d > 0 ? 'right' : 'left');
   };
 
-  const behind = items.slice(index + 1, index + 1 + DEPTH);
-  const active = items[index];
-  if (!active) return null;
+  if (!items[index]) return null;
 
-  const activeTransform = leaving
-    ? `translateX(${leaving === 'right' ? 130 : -130}%) rotate(${leaving === 'right' ? 14 : -14}deg)`
-    : dx
-      ? `translateX(${dx}px) rotate(${dx / 18}deg)`
-      : fanned
-        ? 'translateY(-14px)'
-        : 'none';
-
+  const spread = hover ? 66 : 60; // % of card width
   const hint = dx > 30 ? 'right' : dx < -30 ? 'left' : null;
 
   return (
     <div
-      className="relative mx-auto w-full select-none"
-      style={{ height, perspective: '1400px' }}
-      onPointerEnter={(e) => e.pointerType === 'mouse' && setFanned(true)}
-      onPointerLeave={() => setFanned(false)}
+      className="relative -mx-4 select-none overflow-hidden sm:mx-0"
+      style={{ height: cardHeight + 70, perspective: '1600px', contain: 'paint' }}
+      onPointerEnter={(e) => e.pointerType === 'mouse' && setHover(true)}
+      onPointerLeave={() => setHover(false)}
     >
-      {/* Cards behind (furthest first so the nearest paints on top) */}
-      {[...behind].reverse().map((item, revI) => {
-        const d = behind.length - revI; // 1 = just behind active
-        const side = d % 2 === 0 ? -1 : 1;
-        const transform = fanned
-          ? `translateX(${side * d * 26}%) translateY(${d * 6}px) rotate(${side * d * 5}deg) scale(${1 - d * 0.04})`
-          : `translateY(${-d * 15}px) scale(${1 - d * 0.055}) rotate(${side * d * 1.6}deg)`;
+      {items.map((item, i) => {
+        const o = i - index;
+        if (Math.abs(o) > VISIBLE) return null;
+        const isActive = o === 0;
+        const abs = Math.abs(o);
+
+        const transform = isActive
+          ? `translateX(calc(-50% + ${dx}px)) translateY(${hover ? -10 : 0}px) rotate(${dx / 22}deg)`
+          : `translateX(calc(-50% + ${o * spread}%)) translateY(${abs * 26}px) rotate(${o * 8}deg) scale(${1 - abs * 0.07})`;
+
         return (
           <div
-            key={index + d}
-            aria-hidden
-            className="absolute inset-0 rounded-[22px] border border-border bg-bg-surface-hover transition-transform duration-300 ease-out"
-            style={{ transform, opacity: 1 - d * 0.22, zIndex: 10 - d }}
+            key={i}
+            aria-hidden={!isActive}
+            className={`absolute left-1/2 top-2 w-[min(76vw,320px)] ${dx && isActive ? '' : 'transition-[transform,opacity] duration-500 ease-[cubic-bezier(.2,.8,.2,1)]'}`}
+            style={{
+              height: cardHeight,
+              transform,
+              zIndex: 20 - abs,
+              opacity: abs >= 2 ? 0.55 : 1,
+              touchAction: isActive ? 'pan-y' : undefined,
+            }}
+            {...(isActive
+              ? {
+                  role: 'button',
+                  tabIndex: 0,
+                  'aria-label': flipped ? 'Card answer' : 'Flip card',
+                  onPointerDown,
+                  onPointerMove,
+                  onPointerUp,
+                  onPointerCancel: () => {
+                    start.current = null;
+                    setDx(0);
+                  },
+                  onKeyDown: (e: React.KeyboardEvent) => {
+                    if ((e.key === 'Enter' || e.key === ' ') && !flipped) {
+                      e.preventDefault();
+                      onFlip();
+                    }
+                    if (flipped && e.key === 'ArrowRight') onSwipe('right');
+                    if (flipped && e.key === 'ArrowLeft') onSwipe('left');
+                  },
+                }
+              : {})}
           >
-            {renderPeek?.(item, index + d)}
+            <div
+              className="relative h-full w-full transition-transform duration-500 [transform-style:preserve-3d]"
+              style={{ transform: isActive && flipped ? 'rotateY(180deg)' : 'none' }}
+            >
+              <div className="absolute inset-0 [backface-visibility:hidden]">{renderFront(item, i)}</div>
+              {isActive && (
+                <div className="absolute inset-0 [backface-visibility:hidden] [transform:rotateY(180deg)]">
+                  {renderBack(item, i)}
+                </div>
+              )}
+            </div>
+
+            {isActive && hint && (
+              <span
+                className={`pointer-events-none absolute top-5 z-30 rounded-lg border-2 px-2.5 py-1 text-sm font-bold uppercase tracking-[0.1em] ${
+                  hint === 'right' ? 'left-5 rotate-[-8deg] border-success text-success' : 'right-5 rotate-[8deg] border-error text-error'
+                }`}
+              >
+                {hint === 'right' ? 'Got it' : 'Again'}
+              </span>
+            )}
           </div>
         );
       })}
-
-      {/* Active card */}
-      <div
-        className={`absolute inset-0 z-20 touch-pan-y ${leaving || dx ? '' : 'transition-transform duration-300 ease-out'}`}
-        style={{ transform: activeTransform, transition: leaving ? 'transform 220ms ease-in' : undefined }}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={() => {
-          start.current = null;
-          setDx(0);
-        }}
-        role="button"
-        tabIndex={0}
-        aria-label={flipped ? 'Card answer' : 'Flip card'}
-        onKeyDown={(e) => {
-          if ((e.key === 'Enter' || e.key === ' ') && !flipped) {
-            e.preventDefault();
-            onFlip();
-          }
-          if (flipped && e.key === 'ArrowRight') finish('right');
-          if (flipped && e.key === 'ArrowLeft') finish('left');
-        }}
-      >
-        <div
-          className="relative h-full w-full transition-transform duration-500 [transform-style:preserve-3d]"
-          style={{ transform: flipped ? 'rotateY(180deg)' : 'none' }}
-        >
-          <div className="absolute inset-0 overflow-y-auto rounded-[22px] border border-border bg-bg-surface p-5 shadow-[0_18px_40px_-20px_rgba(0,0,0,0.45)] [backface-visibility:hidden]">
-            {renderFront(active)}
-          </div>
-          <div className="absolute inset-0 overflow-y-auto rounded-[22px] border border-border bg-bg-surface p-5 shadow-[0_18px_40px_-20px_rgba(0,0,0,0.45)] [backface-visibility:hidden] [transform:rotateY(180deg)]">
-            {renderBack(active)}
-          </div>
-        </div>
-
-        {/* Swipe verdict stamp */}
-        {hint && (
-          <span
-            className={`label-mono pointer-events-none absolute top-5 z-30 rounded-md border-2 px-2 py-1 !text-sm ${
-              hint === 'right' ? 'left-5 border-success !text-success' : 'right-5 border-error !text-error'
-            }`}
-          >
-            {hint === 'right' ? 'Got it' : 'Again'}
-          </span>
-        )}
-      </div>
     </div>
   );
 }

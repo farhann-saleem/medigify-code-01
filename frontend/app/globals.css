@@ -20,6 +20,12 @@
   --warning: #E2C27E;
   --border: rgba(220, 232, 230, 0.12);
   --glow: transparent;
+  /* Flashcards: light cards on the dark page (reference look) */
+  --card-bg: #E4ECEA;
+  --card-panel: #D2DDDA;
+  --card-fg: #172226;
+  --card-muted: #536669;
+  --card-line: rgba(23, 34, 38, 0.14);
   color-scheme: dark;
 }
 
@@ -39,6 +45,11 @@
   --warning: #93670F;
   --border: rgba(21, 38, 56, 0.14);
   --glow: transparent;
+  --card-bg: #F7F4EC;
+  --card-panel: #E8E3D5;
+  --card-fg: #152638;
+  --card-muted: #5A6675;
+  --card-line: rgba(21, 38, 56, 0.12);
   color-scheme: light;
 }
 
@@ -58,6 +69,11 @@
   --color-warning: var(--warning);
   --color-border: var(--border);
   --color-glow: var(--glow);
+  --color-card-bg: var(--card-bg);
+  --color-card-panel: var(--card-panel);
+  --color-card-fg: var(--card-fg);
+  --color-card-muted: var(--card-muted);
+  --color-card-line: var(--card-line);
 
   --font-heading: var(--font-space-grotesk), system-ui, sans-serif;
   --font-display: var(--font-space-grotesk), system-ui, sans-serif;

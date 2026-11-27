@@ -14,7 +14,7 @@ import {
 } from '@/components/quiz/QuizParts';
 import { pickPracticeQuestions } from '@/lib/questions';
 import OrbitDeck from '@/components/quiz/OrbitDeck';
-import { CardBack, CardFront, CardPeek } from '@/components/quiz/FlashFaces';
+import { CardBack, CardFront } from '@/components/quiz/FlashFaces';
 import { addToCards } from '@/lib/cards';
 import { useUser } from '@/hooks/useUser';
 import type { MCQ } from '@/lib/types';
@@ -108,19 +108,18 @@ function StudyDeck() {
   };
 
   return (
-    <div className="mx-auto max-w-xl px-4 pt-4 pb-32 sm:px-6 md:pb-12">
+    <div className="mx-auto max-w-xl overflow-x-clip px-4 pt-4 pb-32 sm:px-6 md:pb-12">
       <SessionHeader index={index} total={cards.length} exitHref="/practice" />
 
-      <div className="pt-8">
+      <div className="pt-2">
         <OrbitDeck
           items={cards}
           index={index}
           flipped={flipped}
           onFlip={() => setFlipped(true)}
           onSwipe={(dir) => next(dir === 'right')}
-          renderFront={(c) => <CardFront q={c} position={index + 1} total={cards.length} />}
+          renderFront={(c, i) => <CardFront q={c} position={i + 1} />}
           renderBack={(c) => <CardBack q={c} />}
-          renderPeek={(c) => <CardPeek q={c} />}
         />
       </div>
 
