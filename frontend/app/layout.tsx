@@ -1,28 +1,21 @@
 import type { Metadata, Viewport } from 'next';
-import { Barlow_Condensed, Inter, IBM_Plex_Mono } from 'next/font/google';
+import { Space_Grotesk, Inter } from 'next/font/google';
 import { ThemeProvider } from '@/hooks/useTheme';
 import { UserProvider } from '@/hooks/useUser';
 import { Analytics } from '@vercel/analytics/next';
 import './globals.css';
 
-// Condensed caps headlines + Inter text + mono labels (owner's pick).
-const display = Barlow_Condensed({
-  variable: '--font-barlow',
+// Medigify's original typefaces: Space Grotesk for headings, Inter for text.
+const display = Space_Grotesk({
+  variable: '--font-space-grotesk',
   subsets: ['latin'],
-  weight: ['600', '700'],
+  weight: ['500', '600', '700'],
   display: 'swap',
 });
 
 const inter = Inter({
   variable: '--font-inter',
   subsets: ['latin'],
-  display: 'swap',
-});
-
-const mono = IBM_Plex_Mono({
-  variable: '--font-plex-mono',
-  subsets: ['latin'],
-  weight: ['500'],
   display: 'swap',
 });
 
@@ -96,7 +89,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${display.variable} ${inter.variable} ${mono.variable}`}
+      className={`${display.variable} ${inter.variable}`}
       data-scroll-behavior="smooth"
       suppressHydrationWarning
     >

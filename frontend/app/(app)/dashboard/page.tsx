@@ -21,7 +21,7 @@ function greeting() {
 function Heading({ children, right }: { children: React.ReactNode; right?: React.ReactNode }) {
   return (
     <div className="mb-3 flex items-baseline justify-between">
-      <h2 className="display text-[32px] text-text-primary">{children}</h2>
+      <h2 className="display text-[26px] text-text-primary">{children}</h2>
       {right}
     </div>
   );
@@ -53,7 +53,7 @@ function StudyCard({
       </div>
       <div className="flex flex-1 flex-col px-2 pt-4 pb-1">
         <p className="label-mono">{label}</p>
-        <p className="display mt-1 text-[38px] text-text-primary">{title}</p>
+        <p className="display mt-1 text-[30px] text-text-primary">{title}</p>
         <p className="mt-2 text-sm leading-relaxed text-text-secondary">{text}</p>
         <p className="label-mono mt-auto border-t border-border pt-3">{tag}</p>
       </div>
@@ -70,11 +70,11 @@ const ArtCards = () => (
         style={{ transform: `rotate(${r}deg) translateY(${(1 - i) * -4}px)`, zIndex: i }}
       />
     ))}
-    <span className="absolute inset-0 z-10 flex items-center justify-center font-display text-3xl font-bold text-text-primary">A?</span>
+    <span className="absolute inset-0 z-10 flex items-center justify-center font-display text-2xl font-bold text-text-primary">A?</span>
   </div>
 );
 const ArtNumber = ({ n, unit }: { n: string; unit: string }) => (
-  <p className="display text-[84px] text-text-primary">
+  <p className="display text-[72px] text-text-primary">
     {n}
     <span className="ml-1 text-lg text-text-secondary">{unit}</span>
   </p>
@@ -133,15 +133,15 @@ export default function HomePage() {
       <p className="label-mono">
         {new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' })}
       </p>
-      <h1 className="display mt-2 text-[48px] text-text-primary">
+      <h1 className="display mt-1.5 text-[38px] text-text-primary">
         {greeting()}, {firstName || 'Doctor'}.
       </h1>
 
       {/* Focus + stats */}
       <Link href={focus.href} className="btn-solid group mt-5 flex items-center gap-4 rounded-[28px] p-5">
         <div className="flex-1">
-          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] opacity-70">{focus.kicker}</p>
-          <p className="display mt-2 text-[38px]">{focus.title}</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] opacity-70">{focus.kicker}</p>
+          <p className="display mt-1.5 text-[30px]">{focus.title}</p>
         </div>
         <span className="flex h-12 w-12 items-center justify-center rounded-full border border-current/25 transition-transform group-hover:translate-x-0.5">
           <ArrowRight className="h-5 w-5" />
@@ -157,7 +157,7 @@ export default function HomePage() {
           <div key={label} className="rounded-2xl border border-border px-3.5 py-3">
             <p className="label-mono">{label}</p>
             <p className="mt-1">
-              <span className="display tabular text-[34px] text-text-primary">{v}</span>
+              <span className="display tabular text-[28px] text-text-primary">{v}</span>
               <span className="ml-0.5 text-xs text-text-secondary">{unit}</span>
             </p>
           </div>
@@ -209,7 +209,7 @@ export default function HomePage() {
               </>
             ) : (
               <>
-                <p className="display mt-3 text-[36px] text-text-primary">No tests yet</p>
+                <p className="display mt-3 text-[30px] text-text-primary">No tests yet</p>
                 <p className="mt-auto pt-3 text-sm text-text-secondary">Take your first one →</p>
               </>
             )}
@@ -225,7 +225,7 @@ export default function HomePage() {
                 className={`flex w-[52%] max-w-[200px] flex-col rounded-[28px] border p-5 ${owned ? 'border-border bg-bg-surface' : 'border-dashed border-border'}`}
               >
                 <p className="label-mono">{owned ? 'Module' : 'Locked'}</p>
-                <p className={`display mt-3 text-[28px] ${owned ? 'text-text-primary' : 'text-text-secondary'}`}>
+                <p className={`display mt-3 text-[24px] ${owned ? 'text-text-primary' : 'text-text-secondary'}`}>
                   {m.name.replace(' Module', '').replace(' and ', ' & ')}
                 </p>
                 <p className="label-mono mt-auto flex items-center gap-1.5 pt-4">

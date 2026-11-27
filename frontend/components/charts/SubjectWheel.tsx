@@ -128,9 +128,9 @@ export default function SubjectWheel({ data }: { data: SubjectDatum[] }) {
                 y={ly - 3}
                 textAnchor="middle"
                 className="font-display"
-                fontSize="23"
+                fontSize="19"
                 fontWeight="700"
-                letterSpacing="0"
+                letterSpacing="-0.5"
                 fill={onFill ? 'var(--bg-primary)' : 'var(--text-primary)'}
               >
                 {d.accuracy === null ? '–' : d.accuracy}
@@ -139,13 +139,11 @@ export default function SubjectWheel({ data }: { data: SubjectDatum[] }) {
                 x={lx}
                 y={ly + 12}
                 textAnchor="middle"
-                fontSize="9"
-                fontWeight="500"
-                fontFamily="var(--font-mono)"
-                letterSpacing="0.6"
+                fontSize="9.5"
+                fontWeight="600"
                 fill={onFill ? 'var(--bg-primary)' : 'var(--text-secondary)'}
               >
-                {(SHORT[d.subject] ?? d.subject.slice(0, 8)).toUpperCase()}
+                {SHORT[d.subject] ?? d.subject.slice(0, 8)}
               </text>
             </g>
           );
