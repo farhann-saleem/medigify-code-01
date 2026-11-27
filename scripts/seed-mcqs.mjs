@@ -8,6 +8,7 @@
  * Usage:
  *   node scripts/seed-mcqs.mjs                  # parse + push all
  *   node scripts/seed-mcqs.mjs --dry-run        # parse only, save JSON, don't push
+ *   node scripts/seed-mcqs.mjs --env frontend/.env.prod.new   # push to another project
  *
  * Re-running is safe — uses upsert (ON CONFLICT id DO UPDATE).
  */
@@ -22,11 +23,16 @@ const DATA_DIR = path.join(ROOT, 'MCQss');
 const OUT_JSON = path.join(ROOT, 'frontend', 'data', 'mcqs.json');
 
 // ── Config ──────────────────────────────────────────────────
-const ENV_FILE = path.join(ROOT, 'frontend', '.env.local');
+// Default: staging keys in frontend/.env.local. --env <file> targets another project.
+const envFlag = process.argv.indexOf('--env');
+const ENV_FILE = envFlag !== -1 && process.argv[envFlag + 1]
+  ? path.resolve(process.argv[envFlag + 1])
+  : path.join(ROOT, 'frontend', '.env.local');
 const env = loadEnv(ENV_FILE);
 
 const SUPABASE_URL = env.NEXT_PUBLIC_SUPABASE_URL;
 const SERVICE_KEY = env.SUPABASE_SERVICE_ROLE_KEY;
+console.log(`Supabase: ${SUPABASE_URL || '(none)'}  (keys from ${path.relative(ROOT, ENV_FILE)})`);
 
 const DIFFICULTY_LEVELS = ['Easy', 'Moderate', 'Hard'];
 
