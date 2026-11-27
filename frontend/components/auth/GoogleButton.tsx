@@ -11,11 +11,14 @@ import { useTheme } from '@/hooks/useTheme';
  * our session (signInWithIdToken), then we go to `next`. The proxy sends
  * first-time users to /welcome for their phone number.
  *
- * Needs NEXT_PUBLIC_GOOGLE_CLIENT_ID. Without it the button shows a
- * "being set up" note instead.
+ * Client ID: NEXT_PUBLIC_GOOGLE_CLIENT_ID, or the built-in fallback below.
+ * Google must also be turned on in that Supabase project (Auth, Providers).
  */
 
-const CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+// The client ID is public (it ships to every browser anyway). The env var
+// wins; the fallback keeps staging and production working without it.
+const CLIENT_ID =
+  process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '421411437431-mk9uhcmakfqa02oifi5l3pjvfgajmrpe.apps.googleusercontent.com';
 const GSI_SRC = 'https://accounts.google.com/gsi/client';
 
 interface GoogleCredentialResponse {
