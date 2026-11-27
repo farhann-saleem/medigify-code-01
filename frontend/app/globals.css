@@ -59,10 +59,11 @@
   --color-border: var(--border);
   --color-glow: var(--glow);
 
-  --font-heading: var(--font-display), 'Arial Narrow', system-ui, sans-serif;
-  --font-display: var(--font-display), 'Arial Narrow', system-ui, sans-serif;
+  --font-heading: var(--font-space-grotesk), system-ui, sans-serif;
+  --font-display: var(--font-space-grotesk), system-ui, sans-serif;
   --font-body: var(--font-inter), system-ui, sans-serif;
-  --font-mono: var(--font-mono-face), ui-monospace, monospace;
+  /* small caps labels use the body face, letter-spaced (no separate mono font) */
+  --font-mono: var(--font-inter), system-ui, sans-serif;
 }
 
 /* --- Base Styles --- */
@@ -282,23 +283,23 @@ body {
 .glass { background: var(--bg-surface); }
 .noise-bg { position: relative; }
 
-/* Small mono meta label: "SUBJECT · 12/40" */
+/* Small spaced caps label: "FOUNDER", "SUBJECT · 12/40" */
 .label-mono {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: 0.6875rem;
-  font-weight: 500;
-  letter-spacing: 0.08em;
+  font-weight: 600;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
 }
 
-/* Big condensed display type */
+/* Big display type — Space Grotesk, tight tracking */
 .display {
   font-family: var(--font-display);
   font-weight: 700;
-  letter-spacing: -0.01em;
-  line-height: 0.92;
-  text-transform: uppercase;
+  letter-spacing: -0.035em;
+  line-height: 0.98;
 }
 
 /* Hairline rule */
@@ -327,3 +328,18 @@ body {
     font-size: 16px !important;
   }
 }
+
+/* Horizontal swipe rows (Home) */
+.swipe-row {
+  display: flex;
+  gap: 0.75rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 1rem;
+  padding: 0.25rem 1rem 0.75rem;
+  margin-inline: -1rem;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.swipe-row::-webkit-scrollbar { display: none; }
+.swipe-row > * { scroll-snap-align: start; flex-shrink: 0; }
