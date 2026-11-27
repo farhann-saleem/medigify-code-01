@@ -359,3 +359,11 @@ body {
 }
 .swipe-row::-webkit-scrollbar { display: none; }
 .swipe-row > * { scroll-snap-align: start; flex-shrink: 0; }
+
+/* Flashcard deck: a horizontal swipe must work from ANY part of the card,
+   including its inner scrollable text area. pan-y keeps vertical scrolling
+   native and hands sideways drags to the deck's swipe handler. */
+[aria-roledescription='carousel'],
+[aria-roledescription='carousel'] * {
+  touch-action: pan-y;
+}

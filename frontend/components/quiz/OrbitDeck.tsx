@@ -23,6 +23,8 @@ export interface OrbitDeckProps<T> {
   renderFront: (item: T, i: number) => React.ReactNode;
   renderBack: (item: T, i: number) => React.ReactNode;
   cardHeight?: number;
+  /** stable id per item, so per-card UI state (e.g. an armed delete) never leaks to the next card */
+  getKey?: (item: T, i: number) => string;
 }
 
 export default function OrbitDeck<T>({
@@ -34,6 +36,7 @@ export default function OrbitDeck<T>({
   renderFront,
   renderBack,
   cardHeight = 430,
+  getKey,
 }: OrbitDeckProps<T>) {
   const [dx, setDx] = useState(0);
   const [hover, setHover] = useState(false);
@@ -115,7 +118,7 @@ export default function OrbitDeck<T>({
 
         return (
           <div
-            key={i}
+            key={getKey ? getKey(item, i) : i}
             aria-hidden={!isActive}
             className={`absolute left-1/2 top-2 w-[min(76vw,320px)] ${dx ? '' : 'transition-[transform,opacity] duration-500 ease-[cubic-bezier(.2,.8,.2,1)]'} ${isActive ? 'cursor-pointer' : 'cursor-pointer'}`}
             style={{

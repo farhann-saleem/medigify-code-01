@@ -1,8 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Bookmark, Layers, Trash2, XCircle } from 'lucide-react';
+import { Layers } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useUser } from '@/hooks/useUser';
 import { fetchFlashcardQuestions } from '@/lib/questions';
@@ -25,7 +25,6 @@ export default function CardsPage() {
   const [filter, setFilter] = useState<Filter>('all');
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
-  const deckRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async () => {
     try {
@@ -69,10 +68,14 @@ export default function CardsPage() {
     setFlipped(false);
   };
 
-  const jumpTo = (i: number) => {
-    setIndex(i);
+  const deleteCard = async (card: CardRow) => {
     setFlipped(false);
-    deckRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // Optimistic: the next card slides into place straight away.
+    setCards((cs) => cs?.filter((x) => x.id !== card.id) ?? cs);
+    if (!(await removeCard(card.id))) {
+      setError('Could not delete that card. Please try again.');
+      void load();
+    }
   };
 
   if (cards === null) {
@@ -96,8 +99,8 @@ export default function CardsPage() {
           <Layers className="mx-auto mb-3 h-8 w-8 text-text-secondary" />
           <p className="display text-3xl text-text-primary">No cards yet</p>
           <p className="mx-auto mt-2 max-w-xs text-sm text-text-secondary">
-            Every question you miss in a quiz or test lands here, and stays until you delete it. You can also save any
-            question with the bookmark.
+            Every question you miss in a quiz or test lands here and stays until you delete it. You can also save any
+            card with the bookmark while studying.
           </p>
           <div className="mt-5 flex justify-center gap-3">
             <Link href="/practice" className="rounded-xl border border-border px-4 py-2.5 text-sm font-semibold text-text-primary">Practice</Link>
@@ -107,7 +110,7 @@ export default function CardsPage() {
       ) : (
         <>
           {/* Filter (drives deck + list) */}
-          <div ref={deckRef} className="mb-3 flex scroll-mt-20 gap-2" role="tablist">
+          <div className="mb-3 flex gap-2" role="tablist">
             {([
               ['all', 'All', cards.length],
               ['wrong', 'Mistakes', wrongCount],
@@ -137,49 +140,26 @@ export default function CardsPage() {
                 onIndexChange={setIndex}
                 flipped={flipped}
                 onFlippedChange={setFlipped}
-                renderFront={(c, i) => <CardFront q={questions.get(c.question_id)!} position={i + 1} />}
-                renderBack={(c) => <CardBack q={questions.get(c.question_id)!} />}
+                getKey={(c) => c.id}
+                renderFront={(c, i) => (
+                  <CardFront
+                    q={questions.get(c.question_id)!}
+                    position={i + 1}
+                    onDelete={i === safeIndex ? () => void deleteCard(c) : undefined}
+                  />
+                )}
+                renderBack={(c) => <CardBack q={questions.get(c.question_id)!} onDelete={() => void deleteCard(c)} />}
               />
               <p className="label-mono -mt-2 text-center tabular">
                 {safeIndex + 1} / {shown.length} · tap to flip · swipe for more
               </p>
+              <p className="mt-1 text-center text-xs text-text-secondary">
+                {shown[safeIndex]?.source === 'wrong' ? 'You missed this one' : 'Saved by you'} ·{' '}
+                {shown[safeIndex] && new Date(shown[safeIndex].created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
+              </p>
             </>
           )}
 
-          {/* All cards as a list */}
-          <ul className="mt-8 border-t border-border">
-            {shown.map((c, i) => {
-              const q = questions.get(c.question_id);
-              const current = i === safeIndex;
-              return (
-                <li key={c.id} className={`flex items-start gap-3 border-b border-border py-4 ${current ? 'bg-accent-soft -mx-2 rounded-xl px-2' : ''}`}>
-                  {c.source === 'wrong' ? (
-                    <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-error" aria-label="From a mistake" />
-                  ) : (
-                    <Bookmark className="mt-0.5 h-4 w-4 shrink-0 text-text-primary" aria-label="Saved by you" />
-                  )}
-                  <button type="button" onClick={() => jumpTo(i)} className="min-w-0 flex-1 text-left">
-                    <p className="line-clamp-2 text-[15px] text-text-primary">{q?.statement}</p>
-                    <p className="mt-1 text-xs text-text-secondary">
-                      {c.subject} · {c.source === 'wrong' ? 'missed' : 'saved'}{' '}
-                      {new Date(c.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
-                    </p>
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Delete card"
-                    onClick={async () => {
-                      if (!window.confirm('Delete this card from your deck?')) return;
-                      if (await removeCard(c.id)) setCards((cs) => cs?.filter((x) => x.id !== c.id) ?? cs);
-                    }}
-                    className="-mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-text-secondary hover:bg-bg-surface-hover hover:text-error"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
         </>
       )}
     </div>

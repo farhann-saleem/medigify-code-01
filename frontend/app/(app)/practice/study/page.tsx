@@ -111,6 +111,7 @@ function StudyDeck() {
         onIndexChange={setIndex}
         flipped={flipped}
         onFlippedChange={setFlipped}
+        getKey={(c) => c.id}
         renderFront={(c, i) => <CardFront q={c} position={i + 1} save={saveFor(c)} />}
         renderBack={(c) => <CardBack q={c} save={saveFor(c)} />}
       />
