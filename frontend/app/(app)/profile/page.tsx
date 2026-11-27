@@ -479,7 +479,7 @@ export default function ProfilePage() {
                 type="button"
                 role="radio"
                 aria-checked={theme === t}
-                onClick={() => theme !== t && toggleTheme()}
+                onClick={(e) => theme !== t && toggleTheme({ x: e.clientX, y: e.clientY })}
                 className={`rounded-full px-3 py-1 text-xs font-semibold capitalize ${theme === t ? 'btn-solid' : 'text-text-secondary'}`}
               >
                 {t}

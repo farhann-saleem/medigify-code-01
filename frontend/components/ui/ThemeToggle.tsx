@@ -8,7 +8,10 @@ export default function ThemeToggle({ compact = false }: { compact?: boolean }) 
 
   return (
     <button
-      onClick={toggleTheme}
+      onClick={(e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        toggleTheme({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+      }}
       className={`flex items-center justify-center rounded-full transition-colors duration-150 hover:bg-bg-surface-hover ${
         compact ? 'h-9 w-9 border border-border' : 'min-h-[48px] min-w-[48px]'
       }`}

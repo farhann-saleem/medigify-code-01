@@ -1,12 +1,14 @@
 'use client';
 
 import { useState, useEffect, useCallback, createContext, useContext } from 'react';
+import { runPixelTransition } from '@/lib/themeTransition';
 
 type Theme = 'dark' | 'light';
 
 interface ThemeContextType {
   theme: Theme;
-  toggleTheme: () => void;
+  /** origin = where the user tapped (the pixel wave spreads from there) */
+  toggleTheme: (origin?: { x: number; y: number }) => void;
 }
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
@@ -40,9 +42,13 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       ?.setAttribute('content', theme === 'light' ? '#E9E5D8' : '#172226');
   }, [theme, mounted]);
 
-  const toggleTheme = useCallback(() => {
-    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
-  }, []);
+  const toggleTheme = useCallback(
+    (origin?: { x: number; y: number }) => {
+      const next: Theme = theme === 'dark' ? 'light' : 'dark';
+      runPixelTransition(origin ?? null, next === 'light' ? '#E9E5D8' : '#172226', () => setTheme(next));
+    },
+    [theme],
+  );
 
   return (
     <ThemeContext.Provider value={{ theme, toggleTheme }}>

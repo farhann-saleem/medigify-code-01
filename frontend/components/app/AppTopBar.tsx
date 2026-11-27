@@ -13,7 +13,7 @@ const IS_STAGING = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? '').includes('alkwdq
 
 export default function AppTopBar() {
   const pathname = usePathname();
-  const { user, firstName, isPro, isPremium, isLoading } = useUser();
+  const { user, firstName, isPro, isLoading } = useUser();
   const initial = (firstName || user?.email || '').charAt(0).toUpperCase();
 
   return (
@@ -48,11 +48,8 @@ export default function AppTopBar() {
         <div className="flex items-center gap-2">
           <ThemeToggle compact />
           {user && <NotificationBell />}
-          {isLoading ? null : isPro ? (
-            <span className="label-mono rounded-full border border-border px-2.5 py-1 !text-text-primary">
-              {isPremium ? 'Premium' : 'Pro'}
-            </span>
-          ) : (
+          {/* Plan lives in Profile; only free users get a nudge here */}
+          {!isLoading && !isPro && (
             <Link href="/pricing" className="label-mono rounded-full btn-solid px-3 py-1.5 !text-on-accent">
               Upgrade
             </Link>

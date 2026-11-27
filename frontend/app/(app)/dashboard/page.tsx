@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, ArrowUpRight } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, ChevronDown, Timer } from 'lucide-react';
+import TestHistoryList from '@/components/quiz/TestHistoryList';
 import { useUser } from '@/hooks/useUser';
 import { DAILY_GOAL, fetchHomeData, peekRunningTest, type HomeData } from '@/lib/home';
 import { catalogSubjects, useCatalog } from '@/lib/questions';
@@ -77,6 +78,75 @@ const ArtNumber = ({ n, unit }: { n: string; unit: string }) => (
     <span className="ml-1 text-lg text-text-secondary">{unit}</span>
   </p>
 );
+
+function YourTests({
+  running,
+  data,
+}: {
+  running: ReturnType<typeof peekRunningTest>;
+  data: HomeData | null;
+}) {
+  const [open, setOpen] = useState(false);
+  const done = data?.testsTotal ?? 0;
+  const parts = [running ? '1 in progress' : null, `${done} completed`].filter(Boolean).join(' · ');
+
+  return (
+    <section className="mt-3 overflow-hidden rounded-[22px] border border-border">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className="flex min-h-[60px] w-full items-center gap-3 px-4 py-3 text-left"
+      >
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-bg-surface">
+          <Timer className="h-[18px] w-[18px] text-text-primary" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="display block text-[19px] text-text-primary">Your tests</span>
+          <span className="block truncate text-sm text-text-secondary">{data ? parts : 'Loading…'}</span>
+        </span>
+        {running && <span className="h-2 w-2 shrink-0 rounded-full bg-warning" aria-label="Test in progress" />}
+        <ChevronDown className={`h-5 w-5 shrink-0 text-text-secondary transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
+      </button>
+
+      {open && (
+        <div className="border-t border-border p-3">
+          {running && (
+            <Link href={running.url} className="mb-3 flex items-center gap-3 rounded-2xl btn-solid p-4">
+              <span className="flex-1">
+                <span className="block text-[11px] font-semibold uppercase tracking-[0.12em] opacity-70">In progress</span>
+                <span className="display mt-1 block text-[24px]">
+                  {running.answered}/{running.total} answered
+                </span>
+                <span className="block text-xs opacity-70">{Math.ceil(running.secondsLeft / 60)} min left</span>
+              </span>
+              <span className="flex items-center gap-1 text-sm font-semibold">
+                Continue <ArrowRight className="h-4 w-4" />
+              </span>
+            </Link>
+          )}
+
+          {data?.recentTests.length ? (
+            <TestHistoryList rows={data.recentTests} />
+          ) : (
+            <p className="px-1 py-3 text-sm text-text-secondary">No finished tests yet. Your scores will be kept here.</p>
+          )}
+
+          <div className="mt-3 flex gap-2">
+            {done > (data?.recentTests.length ?? 0) && (
+              <Link href="/test/history" className="flex h-11 flex-1 items-center justify-center rounded-xl border border-border text-sm font-semibold text-text-primary">
+                All {done} results
+              </Link>
+            )}
+            <Link href="/test" className="btn-solid flex h-11 flex-1 items-center justify-center rounded-xl text-sm font-semibold">
+              New test
+            </Link>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
 
 export default function HomePage() {
   const { firstName } = useUser();
@@ -162,6 +232,8 @@ export default function HomePage() {
           </div>
         ))}
       </div>
+
+      <YourTests running={running} data={data} />
 
       {/* Start: swipeable cards */}
       <section className="mt-9">

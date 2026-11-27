@@ -25,7 +25,7 @@ function RecentTests() {
   if (!user || !rows?.length) return null;
 
   return (
-    <section className="mt-2 mb-6">
+    <section className="mb-6">
       <div className="mb-2.5 flex items-baseline justify-between">
         <h2 className="label-mono">Your results</h2>
         <Link href="/test/history" className="label-mono hover:!text-text-primary">All results →</Link>
@@ -49,6 +49,8 @@ export default function TestPage() {
         router.push(`/test/session?${choiceToQuery(choice)}`);
       }}
       extra={
+        <>
+        <RecentTests />
         <div className="mb-6 flex items-center gap-3 rounded-2xl border border-border p-4">
           <Clock className="h-5 w-5 shrink-0 text-text-primary" />
           <p className="text-sm text-text-secondary">
@@ -56,8 +58,8 @@ export default function TestPage() {
             only after you submit.
           </p>
         </div>
+        </>
       }
-      after={<RecentTests />}
     />
   );
 }
