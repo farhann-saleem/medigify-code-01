@@ -1,27 +1,58 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-const SEEN_KEY = 'mg-intro-seen';
+/** Fire this on window to replay the intro without leaving the page (e.g. logo tap on "/"). */
+export const REPLAY_INTRO_EVENT = 'medigify:intro';
 
 /**
- * Runs during HTML parsing, before first paint: marks <html data-intro> only
- * when the intro will play, so the page never flashes underneath it.
- * Fixed string, no user input.
+ * Runs during HTML parsing, before first paint: marks <html data-intro> so
+ * the page never flashes underneath the intro. Fixed string, no user input.
  */
-const PRE_PAINT = `try{if(sessionStorage.getItem('${SEEN_KEY}')!=='1'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){document.documentElement.setAttribute('data-intro','')}}catch(e){}`;
+const PRE_PAINT = `try{if(!matchMedia('(prefers-reduced-motion: reduce)').matches){document.documentElement.setAttribute('data-intro','')}}catch(e){}`;
 
 /**
  * Landing intro (preloader): "Medigify" sits dim in the centre, light fills
  * the letters left → right with a bright sweep, then the word zooms through
  * the "i" until it covers the screen and fades into the page.
  *
- * - Plays once per browser session (sessionStorage), never with reduced motion.
+ * - Plays every time the landing page opens (and on REPLAY_INTRO_EVENT),
+ *   never with reduced motion.
  * - Tap / click / any key skips it.
  * - Hero entrance animations wait for it (globals.css: html[data-intro]
  *   pauses .enter / .kinetic-word).
  */
 export default function IntroSplash() {
+  const [run, setRun] = useState(0);
+  useEffect(() => {
+    const replay = () => {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      setRun((r) => r + 1);
+    };
+    // Tapping the Medigify logo (links marked data-replay-intro) while already
+    // on the landing page replays the intro instead of doing nothing.
+    const onClick = (e: MouseEvent) => {
+      const link = (e.target as Element | null)?.closest?.('a[data-replay-intro]');
+      if (!link || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+      e.preventDefault();
+      replay();
+    };
+    window.addEventListener(REPLAY_INTRO_EVENT, replay);
+    document.addEventListener('click', onClick);
+    return () => {
+      window.removeEventListener(REPLAY_INTRO_EVENT, replay);
+      document.removeEventListener('click', onClick);
+    };
+  }, []);
+  return (
+    <>
+      <script dangerouslySetInnerHTML={{ __html: PRE_PAINT }} />
+      <IntroPlayer key={run} />
+    </>
+  );
+}
+
+function IntroPlayer() {
   const rootRef = useRef<HTMLDivElement>(null);
   const wordRef = useRef<HTMLDivElement>(null);
   const fillRef = useRef<HTMLSpanElement>(null);
@@ -37,21 +68,14 @@ export default function IntroSplash() {
     const iEl = iRef.current;
     if (!root || !word || !fill || !shine || !iEl) return;
 
-    let seen = false;
-    try {
-      seen = sessionStorage.getItem(SEEN_KEY) === '1';
-    } catch {}
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
     // Client-side navigation to "/" doesn't run the pre-paint script: decide here too.
-    if (seen || reduced) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       html.removeAttribute('data-intro');
       return;
     }
     html.setAttribute('data-intro', '');
-    try {
-      sessionStorage.setItem(SEEN_KEY, '1');
-    } catch {}
+    // A previous run (or React's dev double-mount) may have hidden this node.
+    root.style.display = '';
 
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -128,7 +152,6 @@ export default function IntroSplash() {
 
   return (
     <>
-      <script dangerouslySetInnerHTML={{ __html: PRE_PAINT }} />
       <div ref={rootRef} aria-hidden className="intro-splash fixed inset-0 z-[90] items-center justify-center overflow-hidden bg-bg-primary">
         <div
           ref={wordRef}

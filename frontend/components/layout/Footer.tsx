@@ -55,7 +55,7 @@ export default function Footer() {
         <div className="grid grid-cols-2 gap-x-6 gap-y-10 md:grid-cols-[1.5fr_0.9fr_1fr_1.3fr] md:gap-x-10">
           {/* Brand + socials */}
           <div className="col-span-2 md:col-span-1">
-            <Link href="/?landing" aria-label="Medigify home" className="inline-block">
+            <Link href="/?landing" aria-label="Medigify home" data-replay-intro className="inline-block">
               <Wordmark className="text-[40px]" />
             </Link>
             <p className="mt-3 max-w-xs text-[15px] leading-relaxed text-text-secondary">

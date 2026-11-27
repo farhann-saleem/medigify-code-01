@@ -30,7 +30,7 @@ export default function Header() {
   return (
     <header className={`sticky top-0 z-50 bg-bg-primary pt-[env(safe-area-inset-top)] transition-colors ${scrolled || open ? 'border-b border-border' : 'border-b border-transparent'}`}>
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-        <Link href={loggedIn ? '/?landing' : '/'} aria-label="Medigify home" onClick={() => setOpen(false)}>
+        <Link href={loggedIn ? '/?landing' : '/'} aria-label="Medigify home" data-replay-intro onClick={() => setOpen(false)}>
           <Wordmark className="text-[22px]" />
         </Link>
 
