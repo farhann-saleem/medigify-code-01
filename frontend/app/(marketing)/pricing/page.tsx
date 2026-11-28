@@ -5,7 +5,7 @@ import Link from 'next/link';
 import {
   Check, Shield, FlaskConical, BarChart3,
   Tag, Loader2, } from 'lucide-react';
-import { MODULES, PRICES, isEarlyBird, getEffectivePrice, calculateTotal, getDaysRemaining } from '@/lib/pricing';
+import { MODULES, PRICES, isEarlyBird, getEffectivePrice, calculateTotal, getDaysRemaining, modulesByYearAndBlock } from '@/lib/pricing';
 import { useUserPlan } from '@/hooks/useUserPlan';
 import SubscribeButton from './SubscribeButton';
 
@@ -130,47 +130,61 @@ export default function PricingPage() {
             <div className="w-8 h-8 border-2 border-accent border-t-transparent rounded-full animate-spin" />
           </div>
         ) : (
-          <ul className="border-t border-border">
-            {MODULES.map((mod, i) => {
-              const owned = purchasedModules.includes(mod.id);
-              const isSelected = selected.has(mod.id);
-              const expiryDate = modulesExpiry[mod.id];
-              const daysLeft = expiryDate ? getDaysRemaining(expiryDate) : null;
+          <div className="space-y-8">
+            {modulesByYearAndBlock().map((y) => (
+              <section key={y.year} aria-labelledby={`year-${y.year}`}>
+                <h3 id={`year-${y.year}`} className="display mb-2 text-[26px] text-text-primary">
+                  {y.label}
+                </h3>
+                {y.blocks.map((b) => (
+                  <div key={b.block} className="mt-4">
+                    <p className="label-mono mb-1">{b.block}</p>
+                    <ul className="border-t border-border">
+                      {b.modules.map((mod) => {
+                    const owned = purchasedModules.includes(mod.id);
+                    const isSelected = selected.has(mod.id);
+                    const expiryDate = modulesExpiry[mod.id];
+                    const daysLeft = expiryDate ? getDaysRemaining(expiryDate) : null;
 
-              return (
-                <li key={mod.id} className="border-b border-border">
-                  <button
-                    onClick={() => !owned && toggleModule(mod.id)}
-                    disabled={owned}
-                    aria-pressed={isSelected}
-                    className={`flex w-full items-center gap-4 py-4 text-left ${owned ? 'cursor-default' : 'cursor-pointer'}`}
-                  >
-                    <span className="label-mono w-6">{String(i + 1).padStart(2, '0')}</span>
-                    <span className="flex-1">
-                      <span className="display block text-2xl text-text-primary md:text-3xl">{mod.label}</span>
-                      {owned && daysLeft !== null && (
-                        <span className={`label-mono ${daysLeft <= 30 ? '!text-warning' : ''}`}>Owned · {daysLeft} days left</span>
-                      )}
-                    </span>
-                    {owned ? (
-                      <span className="label-mono !text-success">Owned</span>
-                    ) : (
-                      <>
-                        <span className="tabular text-sm text-text-secondary">Rs {effectivePrice}</span>
-                        <span
-                          className={`flex h-6 w-6 items-center justify-center rounded-md border ${
-                            isSelected ? 'btn-solid border-transparent' : 'border-text-secondary/50'
-                          }`}
+                    return (
+                      <li key={mod.id} className="border-b border-border">
+                        <button
+                          onClick={() => !owned && toggleModule(mod.id)}
+                          disabled={owned}
+                          aria-pressed={isSelected}
+                          className={`flex w-full items-center gap-4 py-4 text-left ${owned ? 'cursor-default' : 'cursor-pointer'}`}
                         >
-                          {isSelected && <Check className="h-4 w-4" />}
-                        </span>
-                      </>
-                    )}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+                          <span className="label-mono w-6">{mod.number}</span>
+                          <span className="flex-1">
+                            <span className="display block text-2xl text-text-primary md:text-3xl">{mod.label}</span>
+                            {owned && daysLeft !== null && (
+                              <span className={`label-mono ${daysLeft <= 30 ? '!text-warning' : ''}`}>Owned · {daysLeft} days left</span>
+                            )}
+                          </span>
+                          {owned ? (
+                            <span className="label-mono !text-success">Owned</span>
+                          ) : (
+                            <>
+                              <span className="tabular text-sm text-text-secondary">Rs {effectivePrice}</span>
+                              <span
+                                className={`flex h-6 w-6 items-center justify-center rounded-md border ${
+                                  isSelected ? 'btn-solid border-transparent' : 'border-text-secondary/50'
+                                }`}
+                              >
+                                {isSelected && <Check className="h-4 w-4" />}
+                              </span>
+                            </>
+                          )}
+                        </button>
+                      </li>
+                    );
+                      })}
+                    </ul>
+                  </div>
+                ))}
+              </section>
+            ))}
+          </div>
         )}
       </div>
 

@@ -10,22 +10,26 @@ import {
   catalogDifficulties,
   catalogModules,
   catalogSubjects,
+  catalogTopics,
   useCatalog,
 } from '@/lib/questions';
+import { MODULES, moduleLabel } from '@/lib/pricing';
 import { getDifficultyLabel } from '@/lib/utils';
 import { BottomBar, PrimaryButton } from './QuizParts';
 
 export interface SetupChoice {
   subjects: string[];
+  topics: string[];
   difficulties: string[];
   modules: string[];
   count: number;
 }
 
-/** URL query used by every session page (?subjects=&difficulty=&module=&count=) */
+/** URL query used by every session page (?subjects=&topics=&difficulty=&module=&count=) */
 export function choiceToQuery(c: SetupChoice) {
   const p = new URLSearchParams();
   p.set('subjects', c.subjects.length ? c.subjects.join(',') : 'all');
+  if (c.topics.length) p.set('topics', c.topics.map(encodeURIComponent).join(','));
   p.set('difficulty', c.difficulties.length ? c.difficulties.join(',') : 'all');
   p.set('module', c.modules.length ? c.modules.join(',') : 'all');
   p.set('count', String(c.count));
@@ -36,6 +40,7 @@ export function queryToChoice(sp: URLSearchParams): SetupChoice {
   const list = (v: string | null) => (!v || v === 'all' ? [] : v.split(','));
   return {
     subjects: list(sp.get('subjects')),
+    topics: list(sp.get('topics')).map(decodeURIComponent),
     difficulties: list(sp.get('difficulty')),
     modules: list(sp.get('module')),
     count: Math.max(1, parseInt(sp.get('count') || '10', 10) || 10),
@@ -138,6 +143,7 @@ export default function SessionSetup({
 
   const [modules, setModules] = useState<string[]>([]);
   const [subjects, setSubjects] = useState<string[]>([]);
+  const [topics, setTopics] = useState<string[]>([]);
   const [difficulty, setDifficulty] = useState<string>('all');
   const difficulties = useMemo(() => (difficulty === 'all' ? [] : [difficulty]), [difficulty]);
   const [size, setSize] = useState(sizes[Math.min(1, sizes.length - 1)]);
@@ -145,13 +151,30 @@ export default function SessionSetup({
   const toggle = (list: string[], v: string, set: (x: string[]) => void) =>
     set(list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
-  const moduleList = useMemo(() => catalogModules(catalog), [catalog]);
-  // Subjects/difficulties narrow down to the chosen modules.
+  // Sellable order (Module 01, 02, ...); anything else in the bank goes last.
+  const moduleList = useMemo(() => {
+    const order = (id: string) => {
+      const i = MODULES.findIndex((m) => m.id === id);
+      return i < 0 ? MODULES.length : i;
+    };
+    return catalogModules(catalog).sort((a, b) => order(a.name) - order(b.name) || a.name.localeCompare(b.name));
+  }, [catalog]);
+  const blockOf = (id: string) => MODULES.find((m) => m.id === id)?.block;
+  // Each step narrows down to what's picked before it.
   const subjectList = useMemo(() => catalogSubjects(catalog, { modules }), [catalog, modules]);
-  const difficultyList = useMemo(() => catalogDifficulties(catalog, { modules, subjects }), [catalog, modules, subjects]);
+  const topicList = useMemo(
+    () => (subjects.length ? catalogTopics(catalog, { modules, subjects }) : []),
+    [catalog, modules, subjects],
+  );
+  // Topics that no longer fit the picked modules/subjects drop out.
+  const activeTopics = useMemo(() => topics.filter((t) => topicList.some((x) => x.name === t)), [topics, topicList]);
+  const difficultyList = useMemo(
+    () => catalogDifficulties(catalog, { modules, subjects, topics: activeTopics }),
+    [catalog, modules, subjects, activeTopics],
+  );
   const available = useMemo(
-    () => catalogCount(catalog, { modules, subjects, difficulties }),
-    [catalog, modules, subjects, difficulties],
+    () => catalogCount(catalog, { modules, subjects, topics: activeTopics, difficulties }),
+    [catalog, modules, subjects, activeTopics, difficulties],
   );
   const count = Math.min(size, available);
 
@@ -203,11 +226,15 @@ export default function SessionSetup({
                   >
                     <span className="flex w-full items-center justify-between">
                       <span className={`text-[12px] font-semibold ${active ? 'opacity-70' : 'text-text-secondary'}`}>
+                        {blockOf(m.name) ? `${blockOf(m.name)} · ` : ''}
                         {locked ? 'Locked' : 'Owned'}
                       </span>
                       {active ? <Check className="h-4 w-4" /> : locked ? <Lock className="h-3.5 w-3.5 text-text-secondary" /> : null}
                     </span>
-                    <span className="display mt-auto text-[19px] leading-[1.05]">{m.name.replace(' Module', '').replace(' and ', ' & ')}</span>
+                    <span className={`display mt-auto leading-[1.05] ${moduleLabel(m.name).length > 18 ? 'text-[16px]' : 'text-[19px]'}`}>
+                      {/* non-breaking hyphen keeps "-I" on the same line */}
+                      {moduleLabel(m.name).replace(/-(?=I+$)/, '\u2011')}
+                    </span>
                     <span className={`mt-1 text-xs tabular-nums ${active ? 'opacity-70' : 'text-text-secondary'}`}>{m.count} MCQs</span>
                   </button>
                 );
@@ -244,7 +271,7 @@ export default function SessionSetup({
                     </span>
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-semibold leading-tight">
-                        {sub.name === 'Community medicine' ? 'Community Med.' : sub.name}
+                        {/^community medicine$/i.test(sub.name) ? 'Community Med.' : sub.name === 'Pathology & Microbiology' ? 'Patho & Micro' : sub.name}
                       </span>
                       <span className={`block text-xs tabular-nums ${active ? 'opacity-70' : 'text-text-secondary'}`}>{sub.count}</span>
                     </span>
@@ -254,19 +281,52 @@ export default function SessionSetup({
             </div>
           </Step>
 
-          <Step n="03" title="Difficulty" status={difficulty === 'all' ? 'All' : getDifficultyLabel(difficulty)}>
+          {topicList.length > 0 && (
+            <Step
+              n="03"
+              title="Topic"
+              status={activeTopics.length ? `${activeTopics.length} picked` : 'All'}
+              onClear={activeTopics.length ? () => setTopics([]) : undefined}
+            >
+              <div className="flex flex-wrap gap-2">
+                {topicList.map((t) => {
+                  const active = activeTopics.includes(t.name);
+                  return (
+                    <button
+                      key={t.name}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => toggle(activeTopics, t.name, setTopics)}
+                      className={`flex min-h-[40px] items-center gap-2 rounded-full border px-3.5 py-1.5 text-left text-sm font-medium transition-colors ${
+                        active ? 'btn-solid border-transparent' : 'border-border text-text-primary hover:border-text-secondary'
+                      }`}
+                    >
+                      {t.name}
+                      <span className={`text-xs tabular-nums ${active ? 'opacity-70' : 'text-text-secondary'}`}>{t.count}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </Step>
+          )}
+
+          <Step
+            n={topicList.length ? '04' : '03'}
+            title="Difficulty"
+            status={difficulty === 'all' ? 'All' : getDifficultyLabel(difficulty)}
+          >
             <Segmented
               label="Difficulty"
               value={difficulty}
               onChange={setDifficulty}
               options={[
-                { value: 'all', label: 'All', sub: catalogCount(catalog, { modules, subjects }) },
+                { value: 'all', label: 'All', sub: catalogCount(catalog, { modules, subjects, topics: activeTopics }) },
                 ...difficultyList.map((d) => ({ value: d.name, label: getDifficultyLabel(d.name), sub: d.count })),
               ]}
             />
           </Step>
 
-          <Step n="04" title="Questions" status={`${available} available`}>
+          <Step n={topicList.length ? '05' : '04'} title="Questions" status={`${available} available`}>
             <Segmented
               label="Number of questions"
               value={size}
@@ -294,7 +354,7 @@ export default function SessionSetup({
       <BottomBar>
         <PrimaryButton
           disabled={!rows || count === 0}
-          onClick={() => onStart({ modules, subjects, difficulties, count })}
+          onClick={() => onStart({ modules, subjects, topics: activeTopics, difficulties, count })}
         >
           {startLabel(count)}
         </PrimaryButton>

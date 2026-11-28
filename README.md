@@ -27,9 +27,9 @@ docs/
   database/schema.sql     base schema
   database/migrations/    numbered changes, run in order
   design/DIRECTION.md     design system rules
-  adding-mcqs.md          how to add questions
+  adding-mcqs.md          MCQ structure, editor, bulk import
 scripts/
-  seed-mcqs.mjs           parse MCQ text files and upsert into Supabase
+  import_mcqs.py          parse the tagged .docx MCQs and upsert into Supabase
   notify.mjs              send a notification to the in-app bell
 ```
 
@@ -53,7 +53,7 @@ Use the **staging** Supabase keys locally. Production keys live only in Vercel (
 
 ## Database
 
-New Supabase project: run `docs/database/schema.sql`, then each file in `docs/database/migrations/` in number order, then load questions with `node scripts/seed-mcqs.mjs --env <env file>`. Then turn on the Google provider (Authentication, Providers) with the Google client ID and secret.
+New Supabase project: run `docs/database/schema.sql`, then each file in `docs/database/migrations/` in number order, loading the MCQs with `python3 scripts/import_mcqs.py --env <env file>` between 007 and 008. Then turn on the Google provider (Authentication, Providers) with the Google client ID and secret.
 
 Changes to an existing database go in a new numbered migration file. Run it on staging first, then production.
 

@@ -28,7 +28,7 @@ const SAMPLE: MCQ[] = [
     year: null,
     academic_year: 1,
     difficulty: 'moderate',
-    module: 'Cardiovascular Module',
+    module: 'Module 04: Cardiovascular-I',
   },
   {
     id: 's2',
@@ -42,7 +42,7 @@ const SAMPLE: MCQ[] = [
     year: null,
     academic_year: 1,
     difficulty: 'easy',
-    module: 'Foundation Module',
+    module: 'Module 01: Foundation-I',
   },
   {
     id: 's3',
@@ -56,7 +56,7 @@ const SAMPLE: MCQ[] = [
     year: null,
     academic_year: 1,
     difficulty: 'easy',
-    module: 'Foundation Module',
+    module: 'Module 01: Foundation-I',
   },
   {
     id: 's4',
@@ -70,7 +70,7 @@ const SAMPLE: MCQ[] = [
     year: null,
     academic_year: 2,
     difficulty: 'easy',
-    module: 'Cardiovascular Module',
+    module: 'Module 04: Cardiovascular-I',
   },
   {
     id: 's5',
@@ -84,7 +84,7 @@ const SAMPLE: MCQ[] = [
     year: null,
     academic_year: 2,
     difficulty: 'moderate',
-    module: 'Foundation Module',
+    module: 'Module 01: Foundation-I',
   },
 ];
 

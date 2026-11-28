@@ -1,10 +1,38 @@
+/**
+ * Sellable modules. `id` is the exact module name stored on questions and in
+ * profiles.purchased_modules, so never rename one without a migration.
+ */
 export const MODULES = [
-  { id: 'Cardiovascular Module', label: 'Cardiovascular' },
-  { id: 'Foundation Module', label: 'Foundation' },
-  { id: 'Hematopoietic and Lymphatic Module', label: 'Hematopoietic & Lymphatic' },
-  { id: 'Musculoskeletal Module', label: 'Musculoskeletal' },
-  { id: 'Respiratory Module', label: 'Respiratory' },
+  { id: 'Module 01: Foundation-I', label: 'Foundation-I', number: '01', block: 'Block 1', year: 1 },
+  { id: 'Module 02: Hematopoietic & Lymphatic-I', label: 'Hematopoietic & Lymphatic-I', number: '02', block: 'Block 1', year: 1 },
+  { id: 'Module 03: Musculoskeletal & Locomotion-I', label: 'Musculoskeletal & Locomotion-I', number: '03', block: 'Block 2', year: 1 },
+  { id: 'Module 04: Cardiovascular-I', label: 'Cardiovascular-I', number: '04', block: 'Block 3', year: 1 },
+  { id: 'Module 05: Respiratory-I', label: 'Respiratory-I', number: '05', block: 'Block 3', year: 1 },
 ] as const;
+
+export type ModuleInfo = (typeof MODULES)[number];
+
+export const YEAR_LABEL: Record<number, string> = { 1: '1st Year', 2: '2nd Year', 3: '3rd Year', 4: '4th Year', 5: '5th Year' };
+
+/** Modules grouped Year > Block, in order. */
+export function modulesByYearAndBlock() {
+  const years = new Map<number, Map<string, ModuleInfo[]>>();
+  for (const m of MODULES) {
+    const blocks = years.get(m.year) ?? new Map<string, ModuleInfo[]>();
+    blocks.set(m.block, [...(blocks.get(m.block) ?? []), m]);
+    years.set(m.year, blocks);
+  }
+  return [...years].map(([year, blocks]) => ({
+    year,
+    label: YEAR_LABEL[year] ?? `Year ${year}`,
+    blocks: [...blocks].map(([block, modules]) => ({ block, modules })),
+  }));
+}
+
+/** Short display name for a module id ("Module 04: Cardiovascular-I" -> "Cardiovascular-I"). */
+export function moduleLabel(id: string): string {
+  return MODULES.find((m) => m.id === id)?.label ?? id.replace(/^Module\s+\d+:\s*/, '');
+}
 
 export const ALL_MODULE_IDS: string[] = MODULES.map((m) => m.id);
 

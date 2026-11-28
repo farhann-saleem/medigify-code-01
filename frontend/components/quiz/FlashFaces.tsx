@@ -3,6 +3,7 @@
 import {
   Baby,
   Bone,
+  Brain,
   Bookmark,
   BookmarkCheck,
   FlaskConical,
@@ -34,6 +35,10 @@ export const SUBJECT_ICON: Record<string, LucideIcon> = {
   Histology: Grid3x3,
   Embryology: Baby,
   'Community medicine': Users,
+  'Gross Anatomy': Bone,
+  'Pathology & Microbiology': Microscope,
+  'Community Medicine': Users,
+  'Behavioral Sciences': Brain,
 };
 
 export interface SaveState {

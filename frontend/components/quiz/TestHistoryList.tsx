@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { ChevronRight, RotateCcw } from 'lucide-react';
 import { formatClock, type TestResultRow } from '@/lib/tests';
+import { moduleLabel } from '@/lib/pricing';
 
 /** Saved test results. Tap a row to review it; ↻ retakes the same questions. */
 export default function TestHistoryList({ rows }: { rows: TestResultRow[] }) {
@@ -12,7 +13,7 @@ export default function TestHistoryList({ rows }: { rows: TestResultRow[] }) {
         const pct = Math.round((r.correct_count / r.question_count) * 100);
         const subjects = Array.isArray(r.filters?.subjects) ? (r.filters.subjects as string[]) : [];
         const modules = Array.isArray(r.filters?.modules) ? (r.filters.modules as string[]) : [];
-        const scope = subjects.length ? subjects.join(', ') : modules.length ? modules.map((m) => m.replace(' Module', '')).join(', ') : 'All subjects';
+        const scope = subjects.length ? subjects.join(', ') : modules.length ? modules.map(moduleLabel).join(', ') : 'All subjects';
         return (
           <li key={r.id} className="flex items-center">
             <Link href={`/test/result/${r.id}`} className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3.5 hover:bg-bg-surface-hover">

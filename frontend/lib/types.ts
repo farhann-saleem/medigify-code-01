@@ -27,6 +27,10 @@ export interface MCQ {
   academic_year: number;
   difficulty: 'easy' | 'moderate' | 'hard';
   module: string;
+  /** Permanent public number (#1234); set by the database. */
+  qno?: number;
+  block?: string | null;
+  sub_topic?: string | null;
 }
 
 export interface Answer {

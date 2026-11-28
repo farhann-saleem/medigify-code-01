@@ -11,8 +11,10 @@ import type { MCQ, SubjectInfo } from '@/lib/types';
  */
 
 export interface CatalogRow {
+  block: string | null;
   module: string;
   subject: string;
+  topic: string | null;
   difficulty: string;
   academic_year: number | null;
   n: number;
@@ -20,6 +22,7 @@ export interface CatalogRow {
 
 export interface CatalogFilters {
   subjects?: string[];
+  topics?: string[];
   difficulties?: string[];
   modules?: string[];
   academicYear?: number | null;
@@ -27,7 +30,7 @@ export interface CatalogFilters {
 
 // ── Catalog (counts only) ──────────────────────────────────────────────────
 
-const CATALOG_CACHE_KEY = 'medigify-catalog-v1';
+const CATALOG_CACHE_KEY = 'medigify-catalog-v2';
 const CATALOG_MAX_AGE_MS = 6 * 60 * 60 * 1000;
 let catalogPromise: Promise<CatalogRow[]> | null = null;
 
@@ -86,6 +89,7 @@ export function useCatalog() {
 
 function matches(row: CatalogRow, f: CatalogFilters) {
   if (f.subjects?.length && !f.subjects.includes(row.subject)) return false;
+  if (f.topics?.length && !f.topics.includes(row.topic ?? '')) return false;
   if (f.difficulties?.length && !f.difficulties.includes(row.difficulty)) return false;
   if (f.modules?.length && !f.modules.includes(row.module)) return false;
   if (f.academicYear != null && row.academic_year !== f.academicYear) return false;
@@ -96,10 +100,11 @@ export function catalogCount(rows: CatalogRow[], f: CatalogFilters = {}) {
   return rows.reduce((sum, r) => (matches(r, f) ? sum + r.n : sum), 0);
 }
 
-function groupCounts(rows: CatalogRow[], key: 'module' | 'subject' | 'difficulty', f: CatalogFilters = {}) {
+function groupCounts(rows: CatalogRow[], key: 'module' | 'subject' | 'topic' | 'difficulty', f: CatalogFilters = {}) {
   const map = new Map<string, number>();
   rows.forEach((r) => {
-    if (matches(r, f)) map.set(r[key], (map.get(r[key]) ?? 0) + r.n);
+    const k = r[key];
+    if (k && matches(r, f)) map.set(k, (map.get(k) ?? 0) + r.n);
   });
   return map;
 }
@@ -116,6 +121,12 @@ export function catalogModules(rows: CatalogRow[], f?: CatalogFilters): SubjectI
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
+export function catalogTopics(rows: CatalogRow[], f?: CatalogFilters): SubjectInfo[] {
+  return [...groupCounts(rows, 'topic', f)]
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
 export function catalogDifficulties(rows: CatalogRow[], f?: CatalogFilters): SubjectInfo[] {
   const map = groupCounts(rows, 'difficulty', f);
   return ['easy', 'moderate', 'hard'].filter((d) => map.has(d)).map((d) => ({ name: d, count: map.get(d)! }));
@@ -126,6 +137,7 @@ export function catalogDifficulties(rows: CatalogRow[], f?: CatalogFilters): Sub
 export async function pickPracticeQuestions(opts: {
   modules?: string[];
   subjects?: string[];
+  topics?: string[];
   difficulties?: string[];
   count: number;
 }): Promise<MCQ[]> {
@@ -134,6 +146,7 @@ export async function pickPracticeQuestions(opts: {
     p_subjects: opts.subjects?.length ? opts.subjects : null,
     p_difficulties: opts.difficulties?.length ? opts.difficulties : null,
     p_count: opts.count,
+    p_topics: opts.topics?.length ? opts.topics : null,
   });
   if (error) throw error;
   return (data ?? []) as MCQ[];

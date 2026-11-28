@@ -42,10 +42,10 @@ export const DEMO_PERSONAS: DemoPersona[] = [
   {
     id: 'pro',
     label: 'Pro student',
-    description: 'Owns Cardiovascular + Musculoskeletal',
+    description: 'Owns Musculoskeletal + Cardiovascular',
     email: 'demo.pro@medigify-staging.test',
     firstName: 'Pro',
-    modules: ['Cardiovascular Module', 'Musculoskeletal Module'],
+    modules: ['Module 04: Cardiovascular-I', 'Module 03: Musculoskeletal & Locomotion-I'],
   },
   {
     id: 'premium',

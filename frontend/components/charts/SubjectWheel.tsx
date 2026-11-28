@@ -29,6 +29,10 @@ const SHORT: Record<string, string> = {
   Pathology: 'Path',
   Pharmacology: 'Pharm',
   Physiology: 'Physio',
+  'Gross Anatomy': 'Anatomy',
+  'Pathology & Microbiology': 'Patho',
+  'Community Medicine': 'Comm. Med',
+  'Behavioral Sciences': 'Behav.',
 };
 
 const SIZE = 320;

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createHmac } from 'crypto';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { ALL_MODULE_IDS, calculateTotal } from '@/lib/pricing';
+import { ALL_MODULE_IDS, calculateTotal, moduleLabel } from '@/lib/pricing';
 
 const SWICH_PWA_URL = 'https://payin-pwa.swichnow.com/';
 
@@ -83,7 +83,7 @@ export async function POST(request: NextRequest) {
   const customerTransactionId = `medigify_${user.id}_${Date.now()}`;
 
   // Build concise item description for Swich URL
-  const moduleNames = newModules.map((m) => m.replace(' Module', '')).join(', ');
+  const moduleNames = newModules.map(moduleLabel).join(', ');
   const item = `Medigify: ${moduleNames}`;
 
   const amount = String(total);

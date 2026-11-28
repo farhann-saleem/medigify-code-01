@@ -381,6 +381,7 @@ function PracticeSessionContent() {
         // Server picks questions: owned modules unlimited, others 5 per subject.
         const questions = await pickPracticeQuestions({
           subjects: list(searchParams.get('subjects')),
+          topics: list(searchParams.get('topics'))?.map(decodeURIComponent),
           difficulties: list(searchParams.get('difficulty')),
           modules: list(searchParams.get('module')),
           count: parseInt(searchParams.get('count') || '10', 10),

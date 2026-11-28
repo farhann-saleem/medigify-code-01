@@ -1,50 +1,39 @@
-# Adding MCQs
+# MCQs
 
-Questions live as text files in `MCQss/` at the repo root (kept out of git) and are loaded into Supabase with `scripts/seed-mcqs.mjs`.
+## Day to day
 
-## Steps
+Add, edit or delete MCQs in the editor site (database.medigify.com, separate repo). It writes straight to the `questions` table, so changes show on medigify.com right away. Deletes are soft (`deleted_at`) and can be restored there.
 
-1. Put the file in the right folder: `MCQss/{Easy|Moderate|Hard}/{Module}/{Subject}/{Topic}.txt`
-   For example `MCQss/Easy/Cardiovascular Module/Physiology/Cardiac cycle.txt`.
-2. Check it parses, without uploading:
-   ```bash
-   node scripts/seed-mcqs.mjs --dry-run
-   ```
-3. Upload to staging (keys from `frontend/.env.local`):
-   ```bash
-   node scripts/seed-mcqs.mjs
-   ```
-4. Upload to production with a production env file:
-   ```bash
-   node scripts/seed-mcqs.mjs --env path/to/prod.env
-   ```
+Every MCQ has a permanent number (`qno`, shown as #1234) and an id `q01234`. New MCQs continue from the highest number.
 
-Re-running is safe: questions are upserted by ID, so edits update in place.
+## Structure
 
-## File format
+The tree is Year > Block > Module > Subject > Topic > Sub-Topic, stored in the `taxonomy` table (migration 007). On a question:
 
-```
-Question: Which artery supplies the SA node in most people?
-Options:
-a) Left circumflex
-b) LAD
-c) Right coronary artery
-d) Posterior descending
-Correct Option:
-Ans. (C) Right coronary artery
-Explanation: In about 60% of people the SA nodal artery arises from the right coronary artery.
-Tags: Physiology, Cardiac conduction
+| Column | Example |
+|---|---|
+| `academic_year` | `1` |
+| `block` | `Block 2` |
+| `module` | `Module 03: Musculoskeletal & Locomotion-I` (also the purchase key in `profiles.purchased_modules`) |
+| `subject` | `Embryology` |
+| `topic` | `Development of the Limbs` |
+| `sub_topic` | `Limb Bud Formation and Patterning`, or empty = General |
+| `explanation` | `{a..e}`: the correct letter holds the explanation, the others say why they're wrong |
 
-Question: Next question...
+Module names are the purchase key: never rename one without a migration that also renames it in `profiles` and `purchases`.
+
+## Bulk import from the tagged .docx files
+
+The source files sit in `updated-database/` (kept out of git): `Organized/{Year}/{Block}/{Module}/{Subject}/*.docx`, `Organized/_index.csv` and the taxonomy CSV.
+
+```bash
+python3 scripts/import_mcqs.py
 ```
 
-| Field | Required | Notes |
-|---|---|---|
-| `Question:` | Yes | Can span several lines until `Options:` |
-| `Options:` | Yes | a) to d), optional e) |
-| `Correct Option:` | Yes | Label line only |
-| `Ans.` | Yes | `Ans. (C)`, `Ans. (C) text` or the full option text |
-| `Explanation:` | Yes | Same line or the next one |
-| `Tags:` | No | Comma separated |
+This parses every file and checks it against the taxonomy and the index (counts per topic, options, answer, tags), then writes `updated-database/mcqs.json`. It stops on any problem. To upload:
 
-Subject and module names come from the folder names. The script prints a warning for any file it can't parse.
+```bash
+python3 scripts/import_mcqs.py --env frontend/.env.local
+```
+
+This upserts by id, so re-running updates in place. Ids follow taxonomy order, so only re-import onto a database whose MCQs came from the same files. After the import the editor site is the source of truth; a later re-import would overwrite edits made there.
