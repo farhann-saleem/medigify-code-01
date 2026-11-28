@@ -2,6 +2,7 @@
 
 import { createClient, getSessionUser } from '@/lib/supabase/client';
 import { addToCards } from '@/lib/cards';
+import { isOfflineError, offlineUserId, queueWrite } from '@/lib/offlineBank';
 import type { MCQ } from '@/lib/types';
 
 export const SECONDS_PER_QUESTION = 60;
@@ -83,38 +84,47 @@ export function scoreTest(t: RunningTest): TestAnswer[] {
  * and wrong/skipped questions into the Cards deck. Returns the result id.
  */
 export async function submitTest(t: RunningTest, answers: TestAnswer[], durationSec: number, filters: Record<string, unknown>) {
+  const answered = answers.filter((a) => a.selected);
+  const attemptRows = (userId: string) =>
+    answered.map((a) => ({
+      user_id: userId,
+      question_id: a.question_id,
+      selected_option: a.selected,
+      is_correct: a.correct,
+      time_spent_seconds: Math.round(durationSec / Math.max(1, answers.length)),
+      mode: 'test',
+    }));
+  const resultRow = (userId: string) => ({
+    user_id: userId,
+    question_count: answers.length,
+    correct_count: answers.filter((a) => a.correct).length,
+    duration_seconds: durationSec,
+    time_limit_seconds: t.timeLimitSec,
+    filters,
+    answers,
+  });
+
+  // No connection: keep the test on the phone and send it when back online.
+  const queue = async () => {
+    const userId = await offlineUserId();
+    if (!userId) return null;
+    if (answered.length) await queueWrite('question_attempts', attemptRows(userId));
+    await queueWrite('test_results', [resultRow(userId)]);
+    return null;
+  };
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return queue();
+
   const supabase = createClient();
   const user = await getSessionUser(supabase);
   if (!user) return null;
 
-  const answered = answers.filter((a) => a.selected);
   if (answered.length) {
-    const { error } = await supabase.from('question_attempts').insert(
-      answered.map((a) => ({
-        user_id: user.id,
-        question_id: a.question_id,
-        selected_option: a.selected,
-        is_correct: a.correct,
-        time_spent_seconds: Math.round(durationSec / Math.max(1, answers.length)),
-        mode: 'test',
-      })),
-    );
+    const { error } = await supabase.from('question_attempts').insert(attemptRows(user.id));
+    if (error && isOfflineError(error)) return queue();
     if (error) console.error('[Medigify] test attempts failed:', error.message);
   }
 
-  const { data, error } = await supabase
-    .from('test_results')
-    .insert({
-      user_id: user.id,
-      question_count: answers.length,
-      correct_count: answers.filter((a) => a.correct).length,
-      duration_seconds: durationSec,
-      time_limit_seconds: t.timeLimitSec,
-      filters,
-      answers,
-    })
-    .select('id')
-    .single();
+  const { data, error } = await supabase.from('test_results').insert(resultRow(user.id)).select('id').single();
   if (error) console.error('[Medigify] test result failed:', error.message);
 
   const missed = t.questions.filter((q) => !answers.find((a) => a.question_id === q.id)?.correct);

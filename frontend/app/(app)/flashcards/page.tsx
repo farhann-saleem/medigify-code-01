@@ -5,7 +5,10 @@ import Link from 'next/link';
 import { Layers } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useUser } from '@/hooks/useUser';
-import { fetchFlashcardQuestions } from '@/lib/questions';
+import { fetchFlashcardQuestions, flashcardQuestionsOffline } from '@/lib/questions';
+import { isOfflineError } from '@/lib/offlineBank';
+
+const CARDS_CACHE = 'medigify-cards-v1';
 import { removeCard, type CardRow } from '@/lib/cards';
 import type { MCQ } from '@/lib/types';
 import OrbitDeck from '@/components/quiz/OrbitDeck';
@@ -38,7 +41,23 @@ export default function CardsPage() {
       if (res.error) throw res.error;
       setQuestions(qs);
       setCards((res.data ?? []) as CardRow[]);
-    } catch {
+      try {
+        localStorage.setItem(CARDS_CACHE, JSON.stringify(res.data ?? []));
+      } catch {
+        /* ignore */
+      }
+    } catch (e) {
+      // No connection: the last list of cards + the questions saved on this phone.
+      if (isOfflineError(e)) {
+        try {
+          const cached = JSON.parse(localStorage.getItem(CARDS_CACHE) || '[]') as CardRow[];
+          setQuestions(await flashcardQuestionsOffline(cached.map((c) => c.question_id)));
+          setCards(cached);
+          return;
+        } catch {
+          /* fall through */
+        }
+      }
       setError('Could not load your cards right now.');
       setCards([]);
     }

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import type { MCQ, SubjectInfo } from '@/lib/types';
+import { isOfflineError, offlineCatalog, offlineQuestionsById, pickOfflineQuestions } from '@/lib/offlineBank';
 
 /**
  * Question bank access. The bank lives in Supabase and is NOT shipped to the
@@ -51,6 +52,11 @@ export function fetchCatalog(): Promise<CatalogRow[]> {
       const { data, error } = await createClient().rpc('question_catalog');
       if (error) {
         catalogPromise = null;
+        // No connection: count what's saved on this phone instead.
+        if (isOfflineError(error)) {
+          const local = await offlineCatalog();
+          if (local.length) return local;
+        }
         throw error;
       }
       const rows = (data ?? []) as CatalogRow[];
@@ -148,7 +154,14 @@ export async function pickPracticeQuestions(opts: {
     p_count: opts.count,
     p_topics: opts.topics?.length ? opts.topics : null,
   });
-  if (error) throw error;
+  if (error) {
+    // No connection: practise from the MCQs saved on this phone.
+    if (isOfflineError(error)) {
+      const local = await pickOfflineQuestions(opts);
+      if (local.length) return local;
+    }
+    throw error;
+  }
   return (data ?? []) as MCQ[];
 }
 
@@ -158,6 +171,11 @@ export async function fetchFlashcardQuestions(): Promise<Map<string, MCQ>> {
   const { data, error } = await createClient().rpc('my_flashcard_questions');
   if (error) throw error;
   return new Map(((data ?? []) as MCQ[]).map((q) => [q.id, q]));
+}
+
+/** Offline fallback for cards: the saved questions this phone already has. */
+export function flashcardQuestionsOffline(ids: string[]) {
+  return offlineQuestionsById(ids);
 }
 
 // ── Dashboard stats ────────────────────────────────────────────────────────

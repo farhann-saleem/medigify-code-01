@@ -1,5 +1,6 @@
 'use client';
 
+import { clearOfflineBank } from '@/lib/offlineBank';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -251,6 +252,8 @@ export default function ProfilePage() {
 
   const handleLogout = async () => {
     await createClient().auth.signOut();
+    // The MCQs saved on this phone belong to this account.
+    await clearOfflineBank().catch(() => {});
     router.push('/');
   };
 

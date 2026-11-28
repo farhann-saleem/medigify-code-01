@@ -5,6 +5,7 @@ import { MCQ, Answer, PracticeSessionState } from '@/lib/types';
 import { createClient, getSessionUser } from '@/lib/supabase/client';
 import { savePracticeSession, type SavedPracticeSession } from '@/lib/practiceStorage';
 import { addToCards } from '@/lib/cards';
+import { isOfflineError, offlineUserId, queueWrite } from '@/lib/offlineBank';
 
 function createSessionState(questions: MCQ[], restored?: SavedPracticeSession | null): PracticeSessionState {
   const now = Date.now();
@@ -75,33 +76,42 @@ export function usePracticeSession(
              console.log(`[Mock DB]: Stored attempt for Q ${currentQuestion.id} (Correct: ${isCorrect})`);
           }
         } else {
+          const row = {
+            question_id: currentQuestion.id,
+            selected_option: optionKey,
+            is_correct: isCorrect,
+            time_spent_seconds: Math.round(timeSpentMs / 1000),
+            mode: 'practice',
+          };
+          // No connection: keep it on the phone and send it when back online.
+          const queue = async () => {
+            const userId = await offlineUserId();
+            if (userId) await queueWrite('question_attempts', [{ ...row, user_id: userId }]);
+          };
           try {
+            if (typeof navigator !== 'undefined' && !navigator.onLine) {
+              await queue();
+              return;
+            }
             const supabase = createClient();
             const user = await getSessionUser(supabase);
             if (user) {
-              const { error } = await supabase.from('question_attempts').insert({
-                user_id: user.id,
-                question_id: currentQuestion.id,
-                selected_option: optionKey,
-                is_correct: isCorrect,
-                time_spent_seconds: Math.round(timeSpentMs / 1000),
-                mode: 'practice'
-              });
-              if (error) {
-                console.error('[Medigify] Failed to save attempt:', error.message, '| Code:', error.code, '| Details:', error.details);
-              }
+              const { error } = await supabase.from('question_attempts').insert({ ...row, user_id: user.id });
+              if (error && isOfflineError(error)) await queue();
+              else if (error) console.error('[Medigify] Failed to save attempt:', error.message);
             } else {
               console.warn('[Medigify] No authenticated user — attempt not saved.');
             }
           } catch (err) {
-            console.error('[Medigify] Unexpected error saving attempt:', err);
+            if (isOfflineError(err)) await queue().catch(() => {});
+            else console.error('[Medigify] Unexpected error saving attempt:', err);
           }
         }
       };
 
       syncAttempt();
-      // Wrong answers go straight into the Cards deck for later review.
-      if (!isCorrect) void addToCards([currentQuestion], 'wrong');
+      // Wrong answers go straight into the Cards deck for later review (online only).
+      if (!isCorrect && (typeof navigator === 'undefined' || navigator.onLine)) void addToCards([currentQuestion], 'wrong');
     },
     [currentQuestion, hasAnswered]
   );
