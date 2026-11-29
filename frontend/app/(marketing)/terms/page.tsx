@@ -1,11 +1,12 @@
 import type { Metadata } from 'next';
+import { pageMeta } from '@/lib/seo';
 import PolicyPage from '@/components/layout/PolicyPage';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
   title: 'Terms and Conditions',
   description: 'The terms for using Medigify, the MCQ bank, flashcards and timed tests for Pakistani medical students.',
-  alternates: { canonical: '/terms' },
-};
+  path: '/terms',
+});
 
 export default function TermsPage() {
   return (

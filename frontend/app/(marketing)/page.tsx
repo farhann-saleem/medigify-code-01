@@ -1,10 +1,9 @@
 import { BoardsStrip, ClosingCta, Hero, HowItWorks } from '@/components/landing/Landing';
 import type { Metadata } from 'next';
+import { HOME_DESCRIPTION, pageMeta } from '@/lib/seo';
 import IntroSplash from '@/components/landing/IntroSplash';
 
-export const metadata: Metadata = {
-  alternates: { canonical: '/' },
-};
+export const metadata: Metadata = pageMeta({ description: HOME_DESCRIPTION, path: '/' });
 
 export default function HomePage() {
   return (

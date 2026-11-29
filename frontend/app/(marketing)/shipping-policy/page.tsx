@@ -1,11 +1,12 @@
 import type { Metadata } from 'next';
+import { pageMeta } from '@/lib/seo';
 import PolicyPage from '@/components/layout/PolicyPage';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
   title: 'Shipping Policy',
   description: 'Medigify modules are digital: how and when you get access after paying.',
-  alternates: { canonical: '/shipping-policy' },
-};
+  path: '/shipping-policy',
+});
 
 export default function ShippingPolicyPage() {
   return (

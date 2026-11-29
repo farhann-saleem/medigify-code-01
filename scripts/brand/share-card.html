@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Medigify share card</title>
+<!--
+  Link-preview image (1200 x 630) for medigify.com: the Medigify logo,
+  ice on graphite. Rendered to PNG by make_assets.py.
+  The logo sits in the centre so WhatsApp's square thumbnail (centre crop)
+  still shows it whole.
+-->
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1200px; height: 630px; overflow: hidden; }
+  body { background: #172226; color: #DCE8E6; display: grid; place-items: center; }
+  .logo { display: grid; justify-items: center; gap: 44px; }
+  .mask { display: block; background: currentColor; -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat; }
+  .brain { --m: url(mask-brain.png); width: 360px; aspect-ratio: 1064 / 901; }
+  .word { --m: url(mask-word.png); width: 500px; aspect-ratio: 1397 / 184; }
+</style>
+</head>
+<body>
+  <div class="logo"><span class="mask brain"></span><span class="mask word"></span></div>
+</body>
+</html>

@@ -1,12 +1,13 @@
 import type { Metadata } from 'next';
+import { pageMeta } from '@/lib/seo';
 import LoginCard from '@/components/auth/LoginCard';
 import { safeNext } from '@/lib/next-path';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
   title: 'Log in',
   description: 'Log in to Medigify with your Google account.',
-  alternates: { canonical: '/login' },
-};
+  path: '/login',
+});
 
 /**
  * Full-page version of the login popup, for direct visits and redirects

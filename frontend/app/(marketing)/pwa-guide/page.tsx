@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { pageMeta } from '@/lib/seo';
 import Link from 'next/link';
 import { ArrowLeft, Download, Share2, Smartphone } from 'lucide-react';
 
@@ -23,11 +24,11 @@ const INSTALL_STEPS = [
   },
 ];
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
   title: 'Install the app',
   description: 'Install Medigify on your Android phone or iPhone from the browser in under a minute. No app store needed.',
-  alternates: { canonical: '/pwa-guide' },
-};
+  path: '/pwa-guide',
+});
 
 export default function PwaGuidePage() {
   return (

@@ -1,11 +1,12 @@
 import type { Metadata } from 'next';
+import { pageMeta } from '@/lib/seo';
 import PolicyPage from '@/components/layout/PolicyPage';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
   title: 'Cancellation Policy',
   description: 'How to cancel a Medigify purchase and what happens to your access.',
-  alternates: { canonical: '/cancellation-policy' },
-};
+  path: '/cancellation-policy',
+});
 
 export default function CancellationPolicyPage() {
   return (

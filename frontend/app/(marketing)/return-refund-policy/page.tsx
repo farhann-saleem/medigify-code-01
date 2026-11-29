@@ -1,11 +1,12 @@
 import type { Metadata } from 'next';
+import { pageMeta } from '@/lib/seo';
 import PolicyPage from '@/components/layout/PolicyPage';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
   title: 'Return / Refund Policy',
   description: 'When and how you can get a refund for a Medigify module purchase.',
-  alternates: { canonical: '/return-refund-policy' },
-};
+  path: '/return-refund-policy',
+});
 
 export default function ReturnRefundPolicyPage() {
   return (

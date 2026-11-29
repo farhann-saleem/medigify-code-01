@@ -5,6 +5,7 @@ import { UserProvider } from '@/hooks/useUser';
 import { LoginModalProvider } from '@/components/auth/LoginModal';
 import { Analytics } from '@vercel/analytics/next';
 import './globals.css';
+import { HOME_DESCRIPTION, HOME_TITLE, pageMeta } from '@/lib/seo';
 
 // Medigify's original typefaces: Space Grotesk for headings, Inter for text.
 const display = Space_Grotesk({
@@ -22,11 +23,10 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   title: {
-    default: 'Medigify | Pakistan\'s Smartest Medical Question Bank',
+    default: HOME_TITLE,
     template: '%s | Medigify',
   },
-  description:
-    'Ace your medical exams with 10,000+ UHS past paper MCQs, spaced-repetition flashcards, and exam-realistic mock tests. Built for Pakistani medical students.',
+  description: HOME_DESCRIPTION,
   keywords: [
     'medical MCQs',
     'UHS past papers',
@@ -40,38 +40,21 @@ export const metadata: Metadata = {
   authors: [{ name: 'Medigify' }],
   creator: 'Medigify',
   metadataBase: new URL('https://medigify.com'),
-  openGraph: {
-    type: 'website',
-    locale: 'en_PK',
-    url: 'https://medigify.com',
-    siteName: 'Medigify',
-    title: 'Medigify | Pakistan\'s Smartest Medical Question Bank',
-    description:
-      'Ace your medical exams with 10,000+ UHS past paper MCQs, spaced-repetition flashcards, and exam-realistic mock tests.',
-    images: [
-      {
-        url: '/og-image.png',
-        width: 1200,
-        height: 630,
-        alt: 'Medigify | Ace Your Medical Exams',
-      },
-    ],
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: 'Medigify | Pakistan\'s Smartest Medical Question Bank',
-    description:
-      'Ace your medical exams with 10,000+ UHS past paper MCQs, spaced-repetition flashcards, and exam-realistic mock tests.',
-    images: ['/og-image.png'],
-  },
+  ...(({ openGraph, twitter }) => ({ openGraph, twitter }))(pageMeta({ description: HOME_DESCRIPTION, path: '/' })),
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
     title: 'Medigify',
     statusBarStyle: 'black-translucent',
   },
+  // Brain logo, ice on graphite (scripts/brand/make_assets.py). app/favicon.ico is
+  // linked by Next.js itself; these add sharper PNG sizes.
   icons: {
-    apple: '/icons/apple-touch-icon.png',
+    icon: [
+      { url: '/brand/favicon-32.png', type: 'image/png', sizes: '32x32' },
+      { url: '/brand/icon-192.png', type: 'image/png', sizes: '192x192' },
+    ],
+    apple: '/brand/apple-touch-icon.png',
   },
 };
 
@@ -109,9 +92,9 @@ export default function RootLayout({
               '@type': 'EducationalOrganization',
               name: 'Medigify',
               url: 'https://medigify.com',
-              logo: 'https://medigify.com/icons/icon-512.png',
+              logo: 'https://medigify.com/brand/icon-512.png',
               description:
-                "Pakistan's Smartest Medical Question Bank. Ace your medical exams with UAS past papers, spaced-repetition flashcards, and exam-realistic mock tests.",
+                "Pakistan's Smartest Medical Question Bank. Ace your medical exams with UHS past papers, spaced-repetition flashcards, and exam-realistic mock tests.",
               sameAs: [],
             }),
           }}
