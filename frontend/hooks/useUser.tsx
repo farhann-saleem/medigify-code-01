@@ -1,13 +1,18 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import type { User } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/client';
 import { activeModules, derivePlan, type Plan } from '@/lib/plans';
 import type { ModuleExpiry } from '@/lib/pricing';
 
-/** Re-check plan when app comes back to foreground, at most this often. */
-const REFRESH_AFTER_MS = 5 * 60 * 1000;
+/**
+ * Re-check the plan when the student comes back to the app or opens another
+ * page, at most this often. One tiny single-row query, so an admin's plan
+ * change (admin.medigify.com) shows up within seconds of the next tap.
+ */
+const REFRESH_AFTER_MS = 30 * 1000;
 
 interface UserState {
   user: User | null;
@@ -47,6 +52,8 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
   const lastLoadedAt = useRef(0);
 
   const load = useCallback(async () => {
+    // Stamp at the start too, so focus + page change firing together load once.
+    lastLoadedAt.current = Date.now();
     const supabase = createClient();
     // getSession reads the local cookie — no network round trip.
     // The server (proxy + RLS) still verifies the token on every data request.
@@ -88,6 +95,10 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const refreshIfStale = useCallback(() => {
+    if (Date.now() - lastLoadedAt.current > REFRESH_AFTER_MS) void load();
+  }, [load]);
+
   useEffect(() => {
     const supabase = createClient();
     void Promise.resolve().then(load);
@@ -99,17 +110,24 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     });
 
     const onVisible = () => {
-      if (document.visibilityState === 'visible' && Date.now() - lastLoadedAt.current > REFRESH_AFTER_MS) {
-        void load();
-      }
+      if (document.visibilityState === 'visible') refreshIfStale();
     };
     document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', refreshIfStale);
 
     return () => {
       subscription.unsubscribe();
       document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', refreshIfStale);
     };
-  }, [load]);
+  }, [load, refreshIfStale]);
+
+  // Opening another page also re-checks (throttled), so a student who never
+  // leaves the tab still sees an upgrade on their next page.
+  const pathname = usePathname();
+  useEffect(() => {
+    void Promise.resolve().then(refreshIfStale);
+  }, [pathname, refreshIfStale]);
 
   const hasModule = useCallback(
     (moduleId: string) => state.purchasedModules.includes(moduleId),
