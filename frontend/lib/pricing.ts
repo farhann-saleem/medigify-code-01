@@ -39,49 +39,32 @@ export const ALL_MODULE_IDS: string[] = MODULES.map((m) => m.id);
 export const PRICES = {
   base: 299,
   earlyBird: 199,
-  promo: 249,
 } as const;
 
 export const EARLY_BIRD_DEADLINE = new Date('2026-08-15T23:59:59+05:00');
 export const MODULE_VALIDITY_DAYS = 365;
 
-const PROMO_CODES: Record<string, { discount: 'institutional' | 'ambassador'; label: string }> = {
-  SHALAMAR2026: { discount: 'institutional', label: 'Shalamar Institutional' },
-  AMBASSADOR: { discount: 'ambassador', label: 'Ambassador' },
-};
-
-export function isEarlyBird(): boolean {
-  return new Date() < EARLY_BIRD_DEADLINE;
-}
-
-export function validatePromoCode(code: string): {
-  valid: boolean;
-  discount?: 'institutional' | 'ambassador';
-  label?: string;
-} {
-  const entry = PROMO_CODES[code.trim().toUpperCase()];
-  if (!entry) return { valid: false };
-  return { valid: true, discount: entry.discount, label: entry.label };
-}
-
-export function getEffectivePrice(promoCode?: string): {
-  price: number;
-  appliedDiscount: 'early_bird' | 'promo' | 'base';
+/** A promo code that passed lookupPromo() (lib/promo.ts). Codes live in the promo_codes table. */
+export interface AppliedPromo {
+  code: string;
+  discountPerModule: number;
   label: string;
-} {
-  const earlyBird = isEarlyBird();
-  const promo = promoCode ? validatePromoCode(promoCode) : null;
+}
 
-  // Early bird always wins if active (199 < 249)
-  if (earlyBird) {
-    return { price: PRICES.earlyBird, appliedDiscount: 'early_bird', label: 'Early Bird' };
+export function isEarlyBird(now: Date = new Date()): boolean {
+  return now < EARLY_BIRD_DEADLINE;
+}
+
+type PriceOption = { price: number; appliedDiscount: 'early_bird' | 'promo' | 'base'; label: string };
+
+/** Cheapest of: base, early bird (while active), base minus promo (never below Rs 1). */
+export function getEffectivePrice(promo?: AppliedPromo | null, now: Date = new Date()): PriceOption {
+  const options: PriceOption[] = [{ price: PRICES.base, appliedDiscount: 'base', label: 'Standard' }];
+  if (isEarlyBird(now)) options.push({ price: PRICES.earlyBird, appliedDiscount: 'early_bird', label: 'Early Bird' });
+  if (promo) {
+    options.push({ price: Math.max(1, PRICES.base - promo.discountPerModule), appliedDiscount: 'promo', label: promo.label });
   }
-
-  if (promo?.valid) {
-    return { price: PRICES.promo, appliedDiscount: 'promo', label: promo.label! };
-  }
-
-  return { price: PRICES.base, appliedDiscount: 'base', label: 'Standard' };
+  return options.reduce((best, o) => (o.price < best.price ? o : best));
 }
 
 /** Expiry map: module_id -> ISO date string */
@@ -98,13 +81,9 @@ export function isModuleExpired(expiresAt: string): boolean {
 
 export function calculateTotal(
   moduleCount: number,
-  promoCode?: string,
+  promo?: AppliedPromo | null,
+  now: Date = new Date(),
 ): { total: number; pricePerModule: number; appliedDiscount: string; label: string } {
-  const { price, appliedDiscount, label } = getEffectivePrice(promoCode);
-  return {
-    total: price * moduleCount,
-    pricePerModule: price,
-    appliedDiscount,
-    label,
-  };
+  const { price, appliedDiscount, label } = getEffectivePrice(promo, now);
+  return { total: price * moduleCount, pricePerModule: price, appliedDiscount, label };
 }

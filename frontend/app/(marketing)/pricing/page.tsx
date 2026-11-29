@@ -5,7 +5,7 @@ import Link from 'next/link';
 import {
   Check, Shield, FlaskConical, BarChart3,
   Tag, Loader2, } from 'lucide-react';
-import { MODULES, PRICES, isEarlyBird, getEffectivePrice, calculateTotal, getDaysRemaining, modulesByYearAndBlock } from '@/lib/pricing';
+import { MODULES, PRICES, isEarlyBird, getEffectivePrice, calculateTotal, getDaysRemaining, modulesByYearAndBlock, type AppliedPromo } from '@/lib/pricing';
 import { useUserPlan } from '@/hooks/useUserPlan';
 import SubscribeButton from './SubscribeButton';
 
@@ -13,7 +13,7 @@ export default function PricingPage() {
   const { purchasedModules, modulesExpiry, isLoading } = useUserPlan();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [promoInput, setPromoInput] = useState('');
-  const [appliedPromo, setAppliedPromo] = useState<string | undefined>();
+  const [appliedPromo, setAppliedPromo] = useState<AppliedPromo | undefined>();
   const [promoLabel, setPromoLabel] = useState<string | null>(null);
   const [promoError, setPromoError] = useState<string | null>(null);
   const [promoLoading, setPromoLoading] = useState(false);
@@ -56,11 +56,11 @@ export default function PricingPage() {
       const data = await res.json();
 
       if (data.valid) {
-        setAppliedPromo(code);
+        setAppliedPromo({ code: data.code, discountPerModule: data.discountPerModule, label: data.label });
         setPromoLabel(data.label);
         setPromoError(null);
       } else {
-        setPromoError('Invalid promo code');
+        setPromoError(data.error ?? 'Invalid promo code');
         setAppliedPromo(undefined);
         setPromoLabel(null);
       }
@@ -200,7 +200,7 @@ export default function PricingPage() {
               <div className="flex items-center gap-2">
                 <Check className="w-4 h-4 text-success" />
                 <span className="text-sm font-medium text-success">
-                  {appliedPromo.toUpperCase()} applied ({promoLabel})
+                  {appliedPromo.code} applied ({promoLabel})
                 </span>
               </div>
               <button
@@ -266,7 +266,7 @@ export default function PricingPage() {
             </div>
             <SubscribeButton
               selectedModules={selectedModules}
-              promoCode={appliedPromo}
+              promoCode={appliedPromo?.code}
               total={total}
             />
           </div>

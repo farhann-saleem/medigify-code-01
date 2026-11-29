@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { validatePromoCode, getEffectivePrice } from '@/lib/pricing';
+import { getEffectivePrice } from '@/lib/pricing';
+import { lookupPromo } from '@/lib/promo';
 
 export async function POST(request: NextRequest) {
   let body: { code?: string };
@@ -14,17 +15,18 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'No promo code provided' }, { status: 400 });
   }
 
-  const result = validatePromoCode(code);
+  const result = await lookupPromo(code);
   if (!result.valid) {
-    return NextResponse.json({ valid: false, error: 'Invalid promo code' });
+    return NextResponse.json({ valid: false, error: result.reason });
   }
 
-  const { price, appliedDiscount, label } = getEffectivePrice(code);
-
+  const { price, appliedDiscount } = getEffectivePrice(result.promo);
   return NextResponse.json({
     valid: true,
+    code: result.promo.code,
+    discountPerModule: result.promo.discountPerModule,
+    label: result.promo.label,
     pricePerModule: price,
     appliedDiscount,
-    label,
   });
 }
